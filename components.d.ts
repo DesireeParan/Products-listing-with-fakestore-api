@@ -9,8 +9,11 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AddProductModal: typeof import('./src/components/AddProductModal.vue')['default']
+    Cart: typeof import('./src/components/Cart.vue')['default']
+    Checkout: typeof import('./src/components/Checkout.vue')['default']
     EditProductModal: typeof import('./src/components/EditProductModal.vue')['default']
     Footer: typeof import('./src/components/Footer.vue')['default']
+    OrderConfirmation: typeof import('./src/components/OrderConfirmation.vue')['default']
     ProductDetailsModal: typeof import('./src/components/ProductDetailsModal.vue')['default']
     ProductList: typeof import('./src/components/ProductList.vue')['default']
     ProductMgmt: typeof import('./src/components/ProductMgmt.vue')['default']

@@ -10,11 +10,12 @@
     "build-only": "vite build",
     "type-check": "vue-tsc --build --force",
     "predeploy": "npm run build",
-   "deploy": "cross-env VITE_BASE=/Products-listing-using-vuetify-and-fakestore-api/ gh-pages -d dist"
+    "deploy": "cross-env VITE_BASE=/Products-listing-using-vuetify-and-fakestore-api/ gh-pages -d dist"
   },
   "dependencies": {
+    "@fontsource/mulish": "^5.3.0",
     "@fontsource/roboto": "5.2.5",
-    "@mdi/font": "7.4.47",
+    "@mdi/js": "^7.4.47",
     "axios": "^1.9.0",
     "vue": "^3.5.13",
     "vue-router": "^4.5.1",

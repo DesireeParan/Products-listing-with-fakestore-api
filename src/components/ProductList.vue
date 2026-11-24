@@ -1,639 +1,825 @@
 <template>
-  <v-container class="product-list-modern" fluid>
-    <v-row>
-      <v-col>
-        <v-row class="mb-8 align-center justify-space-between border pb-4 ms-lg-1">
-          <v-col cols="12" md="8">
-            <h1 class="modern-title mb-2">Shop</h1>
-            <div class="modern-subtitle mb-4">
-              <v-icon color="#FFD700" class="mr-2">mdi-star-four-points</v-icon>
-              <span>Discover curated products, exclusive deals, and new arrivals.</span>
-            </div>
-          </v-col>
-        </v-row>
-        <v-row class="mb-6 align-center ms-lg-1">
-          <v-col cols="12" md="12">
-            <div class="searchbar-row d-flex align-center">
-              <div class="filter-group" style="min-width:0;">
-                <label class="filter-label">Search</label>
-                <v-text-field
-                  v-model="search"
-                  placeholder="Search products..."
-                  label=""
-                  prepend-inner-icon="mdi-magnify"
-                  clearable
-                  class="search-bar-modern"
-                  hide-details
-                />
-              </div>
-              <div class="inline-category-sort-group d-flex align-center" style="gap: 0.5rem;">
-                <div class="filter-group" style="min-width:90px;">
-                  <label class="filter-label">Min Price (₱)</label>
-                  <v-text-field
-                    v-model.number="minPrice"
-                    placeholder="0"
-                    label=""
-                    type="number"
-                    dense
-                    hide-details
-                    class="simple-dropdown"
-                  />
-                </div>
-                <div class="filter-group" style="min-width:90px;">
-                  <label class="filter-label">Max Price (₱)</label>
-                  <v-text-field
-                    v-model.number="maxPrice"
-                    placeholder="10000"
-                    label=""
-                    type="number"
-                    dense
-                    hide-details
-                    class="simple-dropdown"
-                  />
-                </div>
-              </div>
-              <div class="inline-category-sort-group d-flex align-center" style="gap: 0.5rem;">
-                <div class="filter-group" >
-                  <label class="filter-label">Category</label>
-                  <v-select
-                    v-model="selectedCategory"
-                    :items="['', ...categories]"
-                    :item-title="cat => cat === '' ? 'All' : cat"
-                    :item-value="cat => cat"
-                    label=""
-                    dense
-                    hide-details
-                    class="simple-dropdown"
-                  />
-                </div>
-                <div class="filter-group" style="min-width:120px;">
-                  <label class="filter-label">Sort</label>
-                  <v-select
-                    v-model="sortOption"
-                    :items="sortOptions"
-                    item-title="title"
-                    item-value="value"
-                    label=""
-                    dense
-                    hide-details
-                    class="simple-dropdown"
-                  />
-                </div>
-              </div>
-              <div style="flex:1;"></div>
-            </div>
-          </v-col>
-        </v-row>
-        <v-row class="product-grid-modern" dense>
-          <v-col v-for="product in filteredProducts" :key="product.id" cols="12" sm="6" md="4" lg="3">
-            <v-card class="product-card-modern" elevation="2" hover @click="openProduct(product)">
-              <v-img :src="product.image" height="180px" class="product-image-modern" cover></v-img>
-              <v-card-title class="product-title-modern text-truncate">{{ product.title }}</v-card-title>
-              <v-card-subtitle class="product-category-modern text-uppercase">{{ product.category }}</v-card-subtitle>
-              <v-card-text class="product-description-modern">
-                {{ getCuriosityDescription(product.description) }}
-              </v-card-text>
-              <v-card-actions class="d-flex justify-space-between align-center">
-                <div class="product-price-modern">₱{{ (product.price * 58).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</div>
-                <span class="sold-modern">{{ formatSold(product.sold) }} sold</span>
-              </v-card-actions>
-            </v-card>
-          </v-col>
-        </v-row>
-        <v-row v-if="filteredProducts.length === 0">
-          <v-col cols="12" class="text-center">
-            <v-alert type="info" border="start" color="primary" variant="tonal">
-              No products found.
-            </v-alert>
-          </v-col>
-        </v-row>
+  <div class="shop page">
+    <h1 class="sr-only">Shop</h1>
 
-        <!-- View Details Modal -->
-        <ProductDetailsModal
-          :show="showModal"
-          :product="selectedProduct"
-          :colors="availableColors"
-          @close="showModal = false"
-        />
+    <!-- 1. Search + price filter -->
+    <div class="searchrow">
+      <v-text-field
+        v-model="search"
+        placeholder="Search products"
+        prepend-inner-icon="mdi-magnify"
+        clearable
+        hide-details
+        class="searchrow__field"
+        aria-label="Search products"
+      />
+      <v-menu :close-on-content-click="false" location="bottom end">
+        <template #activator="{ props }">
+          <button v-bind="props" class="round-btn searchrow__filter" :class="{ 'round-btn--active': hasPriceFilter }" aria-label="Filter by price">
+            <v-icon>mdi-tune-variant</v-icon>
+          </button>
+        </template>
+        <v-card class="price-panel" min-width="290" rounded="xl">
+          <p class="price-panel__title">Price range (₱)</p>
+          <div class="price-panel__row">
+            <v-text-field v-model.number="minPrice" placeholder="Min" type="number" hide-details aria-label="Minimum price" />
+            <span class="price-panel__dash">–</span>
+            <v-text-field v-model.number="maxPrice" placeholder="Max" type="number" hide-details aria-label="Maximum price" />
+          </div>
+          <v-btn variant="text" size="small" color="primary" :disabled="!hasPriceFilter" @click="clearPrice">Clear</v-btn>
+        </v-card>
+      </v-menu>
+    </div>
 
-        <!-- Add Product Dialog -->
-        <AddProductModal
-          :show="showAddProduct"
-          @add="addProductFromModal"
-          @close="showAddProduct = false"
-        />
-        <!-- Floating Message Icon Button -->
-        <v-btn icon class="message-btn-modern" aria-label="Messages">
-          <v-icon size="30" color="#0a174e">mdi-message-outline</v-icon>
-        </v-btn>
-        <v-btn color="primary" class="add-product-btn-modern" @click="showAddProduct = true" prepend-icon="mdi-plus">
-          Add Product
-        </v-btn>
-      </v-col>
-    </v-row>
-  </v-container>
+    <!-- 2. Categories -->
+    <div class="cats" role="group" aria-label="Categories">
+      <button
+        v-for="cat in categoryOptions"
+        :key="cat.value"
+        class="cat"
+        :class="{ 'cat--on': selectedCategory === cat.value }"
+        :aria-pressed="selectedCategory === cat.value"
+        @click="selectedCategory = cat.value"
+      >
+        <span class="cat__icon"><v-icon size="24">{{ cat.icon }}</v-icon></span>
+        <span class="cat__label">{{ cat.title }}</span>
+      </button>
+      <!-- Categories arrive with the products -->
+      <span v-for="n in busy ? 4 : 0" :key="`sk${n}`" class="cat cat--sk" aria-hidden="true">
+        <span class="cat__icon sk" />
+        <span class="sk sk--line cat__sk-label" />
+      </span>
+    </div>
+
+    <!-- 3. Special offers -->
+    <section v-if="busy" class="section" aria-hidden="true">
+      <div class="sk-head"><div class="sk sk--line sk--title" /></div>
+      <div class="banners">
+        <div class="banner-sk sk" />
+        <div class="banner-sk sk" />
+      </div>
+    </section>
+    <section v-else-if="showFeatured" class="section" aria-labelledby="offers-title">
+      <h2 id="offers-title" class="section__title">Special offers</h2>
+      <div class="banners">
+        <article
+          v-for="(item, i) in featured"
+          :key="item.id"
+          class="banner"
+          :class="i === 0 ? 'banner--accent' : 'banner--dark'"
+          tabindex="0"
+          @click="openProduct(item)"
+          @keydown.enter="openProduct(item)"
+        >
+          <div class="banner__text">
+            <span class="banner__tag">{{ i === 0 ? 'Best seller' : 'Trending' }}</span>
+            <h3>{{ item.title }}</h3>
+            <span class="banner__price">{{ formatPHP(pricePHP(item)) }}</span>
+          </div>
+          <div class="banner__img"><img :src="item.image" :alt="item.title" v-fade-in /></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 4. Recommended -->
+    <section class="section" aria-labelledby="rec-title">
+      <div class="section__head">
+        <h2 id="rec-title" class="section__title">
+          {{ selectedCategory === 'favourites' ? 'Favourites' : 'Recommended' }}
+          <small v-if="!busy" aria-live="polite">{{ filteredProducts.length }}</small>
+        </h2>
+        <div class="section__tools">
+          <v-select v-model="sortOption" :items="sortOptions" hide-details class="sort" aria-label="Sort products" />
+          <v-btn color="primary" prepend-icon="mdi-plus" @click="showAddProduct = true">Add</v-btn>
+        </div>
+      </div>
+
+      <div v-if="busy" class="grid" role="status" aria-label="Loading products">
+        <div v-for="n in PAGE_SIZE" :key="n" class="card card--sk" aria-hidden="true">
+          <div class="card__media sk" />
+          <div class="card__body">
+            <div class="sk-title">
+              <span class="sk sk--line" style="width: 92%" />
+              <span class="sk sk--line" style="width: 64%" />
+            </div>
+            <p class="card__sub"><span class="sk sk--line sk-sub" /></p>
+            <div class="card__foot">
+              <span class="sk sk--line" style="width: 42%; height: 18px" />
+              <span class="sk" style="width: 30px; height: 30px; border-radius: 10px" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <v-alert v-else-if="loadError" type="error" variant="tonal" rounded="xl" class="state">
+        We couldn't load products. <a href="#" @click.prevent="retry">Try again</a>
+      </v-alert>
+
+      <div v-else-if="filteredProducts.length === 0" class="state state--empty">
+        <span class="state__icon"><v-icon size="36">{{ onFavourites && !search ? 'mdi-heart-outline' : 'mdi-magnify-close' }}</v-icon></span>
+        <template v-if="onFavourites && !search">
+          <h3>No favourites yet</h3>
+          <p>Tap the heart on a product to save it here.</p>
+          <v-btn color="primary" @click="resetFilters">Browse all products</v-btn>
+        </template>
+        <template v-else>
+          <h3>No products found</h3>
+          <p>Try a different search or clear your filters.</p>
+          <v-btn color="primary" @click="resetFilters">Reset filters</v-btn>
+        </template>
+      </div>
+
+      <template v-else>
+        <div class="grid">
+          <article
+            v-for="product in visibleProducts"
+            :key="product.id"
+            class="card"
+            tabindex="0"
+            @click="openProduct(product)"
+            @keydown.enter="openProduct(product)"
+          >
+            <div class="card__media">
+              <img :src="product.image" :alt="product.title" loading="lazy" v-fade-in />
+              <button
+                class="card__like"
+                :class="{ 'card__like--on': isFavourite(product.id) }"
+                :aria-label="isFavourite(product.id) ? 'Remove from favourites' : 'Add to favourites'"
+                :aria-pressed="isFavourite(product.id)"
+                @click.stop="toggleFavourite(product.id)"
+                @keydown.enter.stop
+              >
+                <v-icon size="20">{{ isFavourite(product.id) ? 'mdi-heart' : 'mdi-heart-outline' }}</v-icon>
+              </button>
+            </div>
+            <div class="card__body">
+              <h3 class="card__title">{{ product.title }}</h3>
+              <p class="card__sub">
+                <template v-if="product.rating?.rate">
+                  <v-icon size="14" color="#f5a524">mdi-star</v-icon>{{ product.rating.rate }} ·
+                </template>
+                {{ formatSold(product.sold) }} sold
+              </p>
+              <div class="card__foot">
+                <span class="card__price">{{ formatPHP(pricePHP(product)) }}</span>
+                <span class="card__add" aria-hidden="true"><v-icon size="18" color="white">mdi-plus</v-icon></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="more">
+          <p>Showing {{ visibleProducts.length }} of {{ filteredProducts.length }}</p>
+          <v-btn v-if="hasMore" variant="outlined" size="large" class="more__btn" @click="visibleCount += PAGE_SIZE">Load more</v-btn>
+        </div>
+      </template>
+    </section>
+
+    <ProductDetailsModal :show="showModal" :product="selectedProduct" :colors="availableColors" @close="showModal = false" />
+    <AddProductModal :show="showAddProduct" @add="addProductFromModal" @close="showAddProduct = false" />
+  </div>
 </template>
 
-<script lang="ts">
-import { defineComponent, onMounted, ref, computed } from 'vue';
-import axios from 'axios';
-import { sharedProducts, sharedCategories } from './productStore';
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  sharedProducts as products, categories, loading, loaded, loadError, loadProducts, addUserProduct,
+} from './productStore';
+import { vFadeIn } from '../directives/fadeIn';
+import { favourites, isFavourite, toggleFavourite } from './favouritesStore';
+import { notify } from './cartStore';
 import AddProductModal from './AddProductModal.vue';
 import ProductDetailsModal from './ProductDetailsModal.vue';
-import { getCuriosityDescription, formatSold } from '../assets/js/product_list.js';
+import { formatSold, formatPHP, pricePHP, colorsFor } from '../assets/js/product_list.js';
 import type { Product } from './types';
-import type { Ref } from 'vue';
 
-const COLOR_PALETTE = [
-  'Red', 'Blue', 'Green', 'Black', 'White', 'Yellow', 'Purple', 'Orange', 'Gray', 'Pink'
+const PAGE_SIZE = 12;
+
+// Skeletons show from the first paint until the products have arrived (or failed)
+const busy = computed(() => loading.value || (!loaded.value && !loadError.value));
+
+const sortOptions = [
+  { title: 'Popular', value: 'popular' },
+  { title: 'Price: low to high', value: 'price-asc' },
+  { title: 'Price: high to low', value: 'price-desc' },
 ];
+const SORT_VALUES = sortOptions.map((o) => o.value);
 
-export default defineComponent({
-  /**
-   * ProductList component
-   * @see {import('./types').Product}
-   */
-  name: 'ProductList',
-  components: { AddProductModal, ProductDetailsModal },
-  setup() {
-    // Use shared state
-    const products = sharedProducts;
-    const categories = sharedCategories;
-    const search = ref('');
-    const selectedCategory = ref('');
-    const showModal = ref(false);
-    const selectedProduct = ref(null) as Ref<any>;
-    const availableColors = ref<string[]>([]);
-    const showAddProduct = ref(false);
-    const newProduct = ref({
-      title: '',
-      price: '',
-      description: '',
-      category: '',
-      image: ''
-    });
+const categoryIcons: Record<string, string> = {
+  all: 'mdi-view-grid-outline',
+  favourites: 'mdi-heart-outline',
+  electronics: 'mdi-laptop',
+  jewelery: 'mdi-diamond-stone',
+  "men's clothing": 'mdi-tshirt-crew-outline',
+  "women's clothing": 'mdi-hanger',
+};
 
-    // Sort options
-    const sortOptions = ref([
-      { title: 'Popular', value: 'popular' },
-      { title: 'Price: Low to High', value: 'price-asc' },
-      { title: 'Price: High to Low', value: 'price-desc' }
-    ]);
-    const sortOption = ref('popular');
-    const minPrice = ref<number | null>(null);
-    const maxPrice = ref<number | null>(null);
+// --- Filter state, kept in the URL so reload / back / shared links keep it ---
+const route = useRoute();
+const router = useRouter();
 
-    const fetchProducts = async () => {
-      const response = await axios.get('https://fakestoreapi.com/products');
-      const apiProducts = response.data.map((p: any) => ({
-        ...p,
-        sold: Math.floor(Math.random() * 500) + 10,
-        available: Math.floor(Math.random() * 100) + 1
-      }));
-      // Only set if not already loaded
-      if (products.value.length === 0) {
-        products.value.push(...apiProducts);
-      }
-      categories.value.splice(
-        0,
-        categories.value.length,
-        ...Array.from(new Set(apiProducts.map((p: any) => p.category as string))) as string[]
-      );
-      // Load user-added products
-      const userProducts = JSON.parse(localStorage.getItem('userProducts') || '[]');
-      for (const up of userProducts) {
-        if (!products.value.some(p => p.id === up.id)) {
-          products.value.unshift(up);
-        }
-      }
-    };
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+const num = (v: unknown) => (str(v) !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
-    const downloadProducts = () => {
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(products.value, null, 2));
-      const downloadAnchorNode = document.createElement('a');
-      downloadAnchorNode.setAttribute("href", dataStr);
-      downloadAnchorNode.setAttribute("download", "products.json");
-      document.body.appendChild(downloadAnchorNode);
-      downloadAnchorNode.click();
-      downloadAnchorNode.remove();
-    };
+const search = ref(str(route.query.q));
+const selectedCategory = ref(str(route.query.cat) || 'all');
+const sortOption = ref(SORT_VALUES.includes(str(route.query.sort)) ? str(route.query.sort) : 'popular');
+const minPrice = ref<number | null>(num(route.query.min));
+const maxPrice = ref<number | null>(num(route.query.max));
 
-    const filteredProducts = computed(() => {
-      let filtered = products.value;
-      if (search.value) {
-        const s = search.value.toLowerCase();
-        filtered = filtered.filter(
-          p =>
-            p.title.toLowerCase().includes(s) ||
-            p.description.toLowerCase().includes(s) ||
-            p.category.toLowerCase().includes(s)
-        );
-      }
-      if (selectedCategory.value) {
-        filtered = filtered.filter(p => p.category === selectedCategory.value);
-      }
-      if (minPrice.value !== null) {
-        filtered = filtered.filter(p => p.price * 58 >= minPrice.value!);
-      }
-      if (maxPrice.value !== null) {
-        filtered = filtered.filter(p => p.price * 58 <= maxPrice.value!);
-      }
-      // Sort logic
-      if (sortOption.value === 'popular') {
-        filtered = [...filtered].sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0));
-      } else if (sortOption.value === 'price-asc') {
-        filtered = [...filtered].sort((a, b) => a.price - b.price);
-      } else if (sortOption.value === 'price-desc') {
-        filtered = [...filtered].sort((a, b) => b.price - a.price);
-      }
-      return filtered;
-    });
-
-    function openProduct(product: Product) {
-      selectedProduct.value = product;
-      // Randomly pick 3-5 colors for demo
-      availableColors.value = COLOR_PALETTE.sort(() => 0.5 - Math.random()).slice(0, Math.floor(Math.random() * 3) + 3);
-      showModal.value = true;
-    }
-
-    function addProduct() {
-      if (!newProduct.value.title || !newProduct.value.price || !newProduct.value.description || !newProduct.value.category || !newProduct.value.image) return;
-      const id = products.value.length ? Math.max(...products.value.map(p => p.id)) + 1 : 1;
-      products.value.unshift({
-        id,
-        title: newProduct.value.title,
-        price: parseFloat(newProduct.value.price),
-        description: newProduct.value.description,
-        category: newProduct.value.category,
-        image: newProduct.value.image
-      });
-      showAddProduct.value = false;
-      newProduct.value = { title: '', price: '', description: '', category: '', image: '' };
-    }
-
-    // --- Sync with localStorage for cross-page persistence ---
-    // Load user-added products from localStorage
-    onMounted(async () => {
-      if (products.value.length === 0) {
-        const response = await axios.get('https://fakestoreapi.com/products');
-        const apiProducts = response.data.map((p: any) => ({
-          ...p,
-          sold: Math.floor(Math.random() * 500) + 10,
-          available: Math.floor(Math.random() * 100) + 1
-        }));
-        products.value.push(...apiProducts);
-        categories.value.splice(
-          0,
-          categories.value.length,
-          ...Array.from(new Set(apiProducts.map((p: any) => p.category as string))) as string[]
-        );
-
-      }
-      // Load user-added products
-      const userProducts = JSON.parse(localStorage.getItem('userProducts') || '[]');
-      for (const up of userProducts) {
-        if (!products.value.some(p => p.id === up.id)) {
-          products.value.unshift(up);
-        }
-      }
-    });
-
-    // Save user-added products to localStorage whenever a new one is added
-    function addProductFromModal(product: any) {
-      const userProducts = JSON.parse(localStorage.getItem('userProducts') || '[]');
-      const id = userProducts.length ? Math.max(...userProducts.map((p: any) => p.id)) + 1 : (products.value.length ? Math.max(...products.value.map(p => p.id)) + 1 : 1);
-      const userProduct = {
-        id,
-        title: product.title,
-        price: parseFloat(product.price),
-        description: product.description,
-        category: product.category,
-        image: product.image,
-        available: product.quantity ?? 1,
-        sold: 0,
-        isUserAdded: true
-      };
-      products.value.unshift(userProduct);
-      userProducts.unshift(userProduct);
-      localStorage.setItem('userProducts', JSON.stringify(userProducts));
-      showAddProduct.value = false;
-    }
-
-    onMounted(fetchProducts);
-
-    return {
-      products, search, selectedCategory, categories, filteredProducts, downloadProducts,
-      showModal, selectedProduct, openProduct, getCuriosityDescription, availableColors,
-      showAddProduct, newProduct, addProduct, addProductFromModal,
-      sortOptions, sortOption, formatSold, minPrice, maxPrice
-    };
-  }
+function applyQuery(q: Record<string, unknown>) {
+  search.value = str(q.q);
+  selectedCategory.value = str(q.cat) || 'all';
+  sortOption.value = SORT_VALUES.includes(str(q.sort)) ? str(q.sort) : 'popular';
+  minPrice.value = num(q.min);
+  maxPrice.value = num(q.max);
+}
+// Links such as "Favourites" in the footer change the query while this page is open
+watch(() => route.query, (q) => {
+  const next = JSON.stringify(buildQuery());
+  const incoming = JSON.stringify(buildQuery({ q: str(q.q), cat: str(q.cat) || 'all', sort: SORT_VALUES.includes(str(q.sort)) ? str(q.sort) : 'popular', min: num(q.min), max: num(q.max) }));
+  if (next !== incoming) applyQuery(q);
 });
+
+function buildQuery(v = { q: search.value, cat: selectedCategory.value, sort: sortOption.value, min: minPrice.value, max: maxPrice.value }) {
+  const query: Record<string, string> = {};
+  if (v.q?.trim()) query.q = v.q.trim();
+  if (v.cat && v.cat !== 'all') query.cat = v.cat;
+  if (v.sort !== 'popular') query.sort = v.sort;
+  if (v.min) query.min = String(v.min);
+  if (v.max) query.max = String(v.max);
+  return query;
+}
+
+let queryTimer: ReturnType<typeof setTimeout> | undefined;
+watch([search, selectedCategory, sortOption, minPrice, maxPrice], () => {
+  clearTimeout(queryTimer);
+  queryTimer = setTimeout(() => router.replace({ query: buildQuery() }), 250);
+});
+onUnmounted(() => clearTimeout(queryTimer));
+
+// --- Modal state ---
+const showModal = ref(false);
+const showAddProduct = ref(false);
+const selectedProduct = ref<any>(null);
+const availableColors = ref<string[]>([]);
+
+const onFavourites = computed(() => selectedCategory.value === 'favourites');
+
+const categoryOptions = computed(() => [
+  { title: 'All', value: 'all', icon: categoryIcons.all },
+  { title: 'Favourites', value: 'favourites', icon: categoryIcons.favourites },
+  ...categories.value.map((c) => ({
+    title: c.replace(/ clothing$/, '').replace(/^./, (ch) => ch.toUpperCase()),
+    value: c,
+    icon: categoryIcons[c] ?? 'mdi-tag-outline',
+  })),
+]);
+
+const hasPriceFilter = computed(() => !!minPrice.value || !!maxPrice.value);
+
+function clearPrice() {
+  minPrice.value = null;
+  maxPrice.value = null;
+}
+
+function resetFilters() {
+  search.value = '';
+  selectedCategory.value = 'all';
+  clearPrice();
+}
+
+const filteredProducts = computed(() => {
+  const q = search.value?.trim().toLowerCase();
+  const min = minPrice.value || null;
+  const max = maxPrice.value || null;
+
+  const list = products.value.filter((p) => {
+    if (q && !(p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))) return false;
+    if (selectedCategory.value === 'favourites') {
+      if (!favourites.value.includes(p.id)) return false;
+    } else if (selectedCategory.value !== 'all' && p.category !== selectedCategory.value) return false;
+    const price = pricePHP(p);
+    if (min !== null && price < min) return false;
+    if (max !== null && price > max) return false;
+    return true;
+  });
+
+  const sorters: Record<string, (a: any, b: any) => number> = {
+    popular: (a, b) => (b.sold ?? 0) - (a.sold ?? 0),
+    'price-asc': (a, b) => pricePHP(a) - pricePHP(b),
+    'price-desc': (a, b) => pricePHP(b) - pricePHP(a),
+  };
+  return [...list].sort(sorters[sortOption.value]);
+});
+
+// --- "Load more": show a page at a time, start over when the filters change ---
+const visibleCount = ref(PAGE_SIZE);
+watch([search, selectedCategory, sortOption, minPrice, maxPrice], () => (visibleCount.value = PAGE_SIZE));
+const visibleProducts = computed(() => filteredProducts.value.slice(0, visibleCount.value));
+const hasMore = computed(() => visibleCount.value < filteredProducts.value.length);
+
+// Promo banners: the two best sellers, shown only on the unfiltered view
+const featured = computed(() => [...products.value].sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0)).slice(0, 2));
+const showFeatured = computed(
+  () => !loading.value && !loadError.value && featured.value.length === 2 &&
+    !search.value && selectedCategory.value === 'all' && !hasPriceFilter.value,
+);
+
+
+// --- Data ---
+onMounted(loadProducts);
+function retry() {
+  loadProducts();
+}
+
+// --- Actions ---
+function openProduct(product: Product) {
+  selectedProduct.value = product;
+  availableColors.value = colorsFor(product);
+  showModal.value = true;
+}
+
+function addProductFromModal(input: any) {
+  const product = addUserProduct(input);
+  showAddProduct.value = false;
+  notify('Product added', undefined, product.title);
+}
 </script>
 
 <style scoped>
-.product-list-modern {
-  background: linear-gradient(120deg, #ffffff 0%, #f5f7fa 100%);
-  min-height: 100vh;
-  padding-top: 32px;
-  padding-bottom: 32px;
-}
-.category-sidebar-modern {
-  min-width: 180px;
-  max-width: 220px;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  padding-top: 32px;
-}
-.sidebar-title-modern {
-  color: #0a174e;
-  font-size: 1.25rem;
-  font-weight: 700;
-  margin-left: 8px;
-  letter-spacing: 1px;
-}
-.category-box-group-modern {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-bottom: 2rem;
-}
-.category-box-btn-modern {
-  background: transparent !important;
-  border: none !important;
-  color: #0a174e !important;
-  font-weight: 600;
-  transition: background 0.2s, color 0.2s;
-  margin-bottom: 2px;
-  box-shadow: none !important;
-}
-.category-box-btn-modern.active,
-.category-box-btn-modern[aria-pressed="true"] {
-  text-decoration: underline;
-  background: transparent !important;
-  color: #FFD700 !important;
-}
-.sidebar-sort-title-modern {
-  color: #0a174e;
-  font-size: 1.05rem;
-  font-weight: 600;
-  margin-left: 8px;
-  letter-spacing: 0.5px;
-}
-.sort-box-group-modern {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-bottom: 2rem;
-}
-.sort-box-btn-modern {
-  background: transparent !important;
-  border: none !important;
-  color: #0a174e !important;
-  font-weight: 600;
-  transition: background 0.2s, color 0.2s;
-  margin-bottom: 2px;
-  box-shadow: none !important;
-}
-.sort-box-btn-modern.active,
-.sort-box-btn-modern[aria-pressed="true"] {
-  text-decoration: underline;
-  background: transparent !important;
-  color: #FFD700 !important;
-}
-.modern-title {
-  font-size: 2.2rem;
-  font-weight: 800;
-  color: #0a174e;
-  letter-spacing: 1px;
-  margin-bottom: 0.5rem;
-}
-.modern-subtitle {
-  font-size: 1.15rem;
-  color: #193366;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-}
-.search-bar-modern {
-  width: 800px;
-  max-width: 100%;
-  border-radius: 8px;
-  background: #ffffff !important;
-  color: #0a174e !important;
-}
-.search-bar-modern .v-input__control {
-  background: transparent !important;
-  border-radius: 0;
-  border: none !important;
-  border-bottom: 2px solid #0a174e !important;
-  color: #0a174e !important;
-}
-.search-bar-modern input {
-  color: #0a174e !important;
-  font-size: 1.08rem;
-  font-weight: 700;
-  background: transparent !important;
-}
-
-.inline-category-box-group {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.inline-sort-box-group {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.product-grid-modern {
-  margin-top: 12px;
+.page {
+  max-width: var(--page-max);
   margin: 0 auto;
-  row-gap: 2rem;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
+  padding: 28px var(--gutter) 48px;
 }
-.product-card-modern {
-  border-radius: 4px !important;
-  background: #fff;
-  border: 1.5px solid #a8a8a8;
-  color: #0a174e;
-  cursor: pointer;
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  margin: 0 10px;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
-.product-card-modern:hover {
-  transform: translateY(-4px) scale(1.03);
-  border-color: #0a174e;
-}
-.product-image-modern {
-  object-fit: contain;
-  background: #f8fafc;
-  width: 100%;
-  height: 180px;
-  max-width: 180px;
-  max-height: 180px;
-  margin: 20px auto;
 
-}
-.product-title-modern {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #0a174e;
-  letter-spacing: 0.5px;
-  margin-top: 8px;
-  margin-bottom: 0;
-  text-align: left;
-}
-.product-category-modern {
-  font-size: 0.85rem;
-  letter-spacing: 1px;
-  margin-bottom: 0.5rem;
-  color: #193366;
-}
-.product-description-modern {
-  font-size: 0.98rem;
-  color: #193366;
-  min-height: 48px;
-  font-style: italic;
-  margin-bottom: 0.5rem;
-}
-.product-price-modern {
-  font-size: 1.15rem;
-  background: linear-gradient(90deg, #FFD700 0%, #fffbe6 100%);
-  color: #0a174e;
-  padding: 0.2rem 0.7rem;
-  border-radius: 8px;
-  font-weight: 700;
-  box-shadow: 0 2px 8px rgba(255, 215, 0, 0.10);
-}
-.sold-modern {
-  font-size: 0.98rem;
-  color: #193366;
-  font-weight: 500;
-}
-.add-product-btn-modern {
-  position: fixed;
-  bottom: 32px;
-  right: 32px;
-  z-index: 1001;
-  background: linear-gradient(90deg, #FFD700 0%, #fffbe6 100%) !important;
-  color: #0a174e !important;
-  font-weight: 700;
-  border-radius: 8px;
-  box-shadow: 0 4px 24px rgba(25,51,102,0.18);
-  font-size: 1.1rem;
-}
-.message-btn-modern {
-  position: fixed;
-  bottom: 92px;
-  right: 40px;
-  z-index: 1002;
-  background: #fff !important;
-  color: #0a174e !important;
-  border-radius: 50%;
-  box-shadow: 0 2px 12px rgba(25,51,102,0.10);
-  width: 54px;
-  height: 54px;
+/* Search row */
+.searchrow {
   display: flex;
   align-items: center;
-  justify-content: center;
-  transition: background 0.2s, color 0.2s;
+  gap: 12px;
 }
-.message-btn-modern:hover {
-  background: #FFD700 !important;
-  color: #0a174e !important;
+.searchrow__field {
+  flex: 1;
 }
-.simple-dropdown .v-input__control {
-  background: #fff !important;
-  border-radius: 6px !important;
-  border: 1px solid #e0e0e0 !important;
-  box-shadow: none !important;
+.searchrow__field :deep(.v-field) {
+  background: var(--tint);
+  box-shadow: none;
 }
-.simple-dropdown .v-field__input {
-  color: #222 !important;
-  font-size: 0.98rem !important;
+.searchrow__filter {
+  width: 48px;
+  height: 48px;
+  flex: none;
 }
-.simple-dropdown .v-label {
-  color: #0a174e !important;
+.price-panel {
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+  justify-items: end;
+  box-shadow: 0 16px 40px var(--shadow) !important;
 }
-.searchbar-row {
-  width: 100%;
-  gap: 0.8rem;
+.price-panel__title {
+  justify-self: start;
+  margin: 0;
+  font-weight: 800;
 }
-.filter-label {
-  font-size: 0.95rem;
-  color: #0a174e !important;
-  font-weight: 600;
-  display: block;
+.price-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.filter-group {
+.price-panel__dash {
+  color: var(--ink-soft);
+}
+
+/* Categories */
+.cats {
+  display: flex;
+  gap: 8px;
+  margin: 24px calc(var(--gutter) * -1) 0;
+  padding: 0 var(--gutter) 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cats::-webkit-scrollbar {
+  display: none;
+}
+.cat {
+  flex: none;
+  width: 84px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.cat__icon {
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  background: var(--tint);
+  color: var(--ink);
+  transition: background 0.2s, color 0.2s, transform 0.2s;
+}
+.cat:hover .cat__icon {
+  transform: translateY(-2px);
+}
+.cat--on .cat__icon {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 10px 20px rgba(214, 61, 24, 0.3);
+}
+.cat__label {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.cat--on .cat__label {
+  color: var(--ink);
+}
+.cat:focus-visible .cat__icon {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Sections */
+.section {
+  margin-top: 36px;
+}
+.section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.section__title {
+  margin: 0 0 18px;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.section__head .section__title {
+  margin: 0;
+}
+.section__title small {
+  margin-left: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.section__tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sort {
+  width: 190px;
+}
+.sort :deep(.v-field) {
+  background: var(--tint);
+  box-shadow: none;
+}
+
+/* Banners: gradient ends are dark enough for white text (4:1+) */
+.banners {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+.banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 170px;
+  padding: 24px 24px 24px 28px;
+  border-radius: 28px;
+  color: #fff;
+  overflow: hidden;
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+.banner:hover,
+.banner:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 36px var(--shadow);
+}
+.banner--accent {
+  background: linear-gradient(135deg, #c9360f 0%, #de4a1d 100%);
+}
+.banner--dark {
+  background: linear-gradient(135deg, #1f2230 0%, #3a3f55 100%);
+}
+.banner__text {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.banner__tag {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.banner h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.banner__price {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.banner__img {
+  flex: none;
+  width: 124px;
+  height: 124px;
+  padding: 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+}
+.banner__img img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* Grid + cards */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 28px 20px;
+}
+.card {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  color: #0a174e !important;
-  /* width: 300px; */
+  min-width: 0;
+  cursor: pointer;
+  outline: none;
 }
+.card__media {
+  --pad: 32px;
+  position: relative;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--tile);
+  border-radius: var(--radius);
+  transition: box-shadow 0.25s, transform 0.25s;
+}
+/* Absolutely positioned so the image's own size can never stretch the tile */
+.card__media img {
+  position: absolute;
+  inset: var(--pad);
+  width: calc(100% - var(--pad) * 2);
+  height: calc(100% - var(--pad) * 2);
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  transition: opacity 0.4s ease, transform 0.35s;
+}
+.card:hover .card__media,
+.card:focus-visible .card__media {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 32px var(--shadow);
+}
+.card:hover .card__media img {
+  transform: scale(1.05);
+}
+.card:focus-visible .card__media {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.card__like {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #666c7c;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(31, 34, 48, 0.1);
+  transition: color 0.15s, transform 0.15s;
+}
+.card__like:hover {
+  transform: scale(1.1);
+}
+.card__like--on {
+  color: var(--accent);
+}
+.card__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 4px 0;
+}
+.card__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.8em;
+}
+.card__sub {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.card__sub .v-icon {
+  margin: -2px 3px 0 0;
+}
+.card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 10px;
+}
+.card__price {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--accent-text);
+}
+.card__add {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--accent);
+  transition: transform 0.15s;
+}
+.card:hover .card__add {
+  transform: scale(1.1);
+}
+
+/* Skeletons: same geometry as the real cards, categories and banners, so nothing jumps on load */
+.card--sk {
+  cursor: default;
+}
+.card--sk .card__foot {
+  align-items: center;
+}
+.cat--sk {
+  cursor: default;
+}
+.cat--sk .cat__icon {
+  box-shadow: none;
+}
+.cat__sk-label {
+  width: 48px;
+}
+/* Same box model as the real title / rating lines, so the card is the same height */
+.sk-title {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding-top: 4px;
+  font-size: 0.95rem;
+  min-height: 2.8em;
+}
+.sk-sub {
+  display: inline-block;
+  width: 38%;
+  height: 10px;
+  vertical-align: middle;
+}
+/* Section heading is 29px tall + 18px gap in the real page */
+.sk-head {
+  padding: 5px 0 22px;
+}
+.sk--title {
+  width: 150px;
+  height: 20px;
+}
+.banner-sk {
+  min-height: 172px;
+  border-radius: 28px;
+}
+
+/* Load more */
+.more {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-top: 36px;
+}
+.more p {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.more__btn {
+  min-width: 200px;
+  font-weight: 800;
+}
+
+/* Empty / error */
+.state {
+  margin-top: 24px;
+}
+.state--empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 64px 0;
+  text-align: center;
+  color: var(--ink-soft);
+}
+.state__icon {
+  width: 80px;
+  height: 80px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.state--empty h3 {
+  margin: 12px 0 0;
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.state--empty p {
+  margin: 0 0 12px;
+}
+
 @media (max-width: 960px) {
-  .category-sidebar-modern {
-    display: none;
+  .banners {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 86%;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter) 8px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
   }
-  .add-product-btn-modern {
-    right: 16px;
-    bottom: 16px;
-    padding: 0.7rem 1.5rem;
-    font-size: 1rem;
+  .banner {
+    scroll-snap-align: start;
   }
-  .message-btn-modern {
-    right: 24px;
-    bottom: 76px;
+}
+@media (max-width: 720px) {
+  .page {
+    padding-top: 16px;
   }
-  .search-bar-modern {
-    width: 100%;
-    border-radius: 8px;
-    background: #ffffff !important;
-    color: #0a174e !important;
+  .section__head {
+    flex-wrap: wrap;
   }
-  .simple-dropdown .v-input__control {
-    background: #fff !important;
-    border-radius: 6px !important;
-    border: 1px solid #e0e0e0 !important;
-    box-shadow: none !important;
+  .sort {
+    width: 150px;
   }
-  .simple-dropdown .v-field__input {
-    color: #222 !important;
-    font-size: 0.98rem !important;
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px 12px;
   }
-  .simple-dropdown .v-label {
-    color: #0a174e !important;
-  }
-  .searchbar-row {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    gap: 1.2rem;
-  }
-  .filter-label {
-    font-size: 0.95rem;
-    color: #0a174e !important;
-    font-weight: 600;
-    margin-bottom: 2px;
-    display: block;
-  }
-  .filter-group {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    color: #0a174e !important;
-    width: 100%;
+  .card__media {
+    --pad: 20px;
   }
 }
 </style>

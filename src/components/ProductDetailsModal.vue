@@ -1,161 +1,220 @@
 <template>
-  <v-dialog v-model="show" max-width="1200px" height="900px" persistent>
-    <v-card class="modal-card">
-      <v-row>
-        <v-col cols="12" class="d-flex justify-end align-center pa-0">
-          <v-btn icon class="modal-close-btn" @click="$emit('close')" aria-label="Close">
-            <v-icon color="#0a174e">mdi-close</v-icon>
-          </v-btn>
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col cols="12" md="6" class="modal-image-col ">
-          <v-img :src="product?.image" height="520px" max-width="100%" class="modal-image" cover></v-img>
-          <div class="modal-sizes mb-2">
-            <span class="font-weight-bold">Sizes:</span>
-            <div class="sizes-box">
-              <div v-for="size in sizes" :key="size" class="size-box">{{ size }}</div>
-            </div>
+  <v-dialog :model-value="show" max-width="980" @update:model-value="v => !v && emit('close')">
+    <article v-if="product" class="pd">
+      <button type="button" class="pd__close" aria-label="Close" @click="emit('close')">
+        <v-icon>mdi-close</v-icon>
+      </button>
+
+      <!-- Hero -->
+      <section class="pd__hero">
+        <div class="pd__intro">
+          <h2 class="pd__title">{{ product.title }}</h2>
+          <p class="pd__category">{{ product.category }}</p>
+          <div class="pd__rating">
+            <v-rating
+              :model-value="rating"
+              active-color="#fff"
+              color="rgba(255,255,255,0.45)"
+              half-increments
+              readonly
+              density="compact"
+              size="18"
+            />
+            <span>{{ rating }} ({{ reviews }} reviews)</span>
           </div>
-          <div class="modal-colors mb-2">
-            <span class="font-weight-bold">Colors:</span>
-            <div class="colors-box">
-              <div v-for="color in colors" :key="color" class="color-box" :style="{ backgroundColor: color.toLowerCase(), color: getContrastColor(color) }">
-                {{ color }}
+        </div>
+
+        <div class="pd__image">
+          <img :key="product.id" :src="product.image" :alt="product.title" v-fade-in />
+          <button
+            type="button"
+            class="pd__heart"
+            :class="{ 'pd__heart--on': fav }"
+            :aria-pressed="fav"
+            :aria-label="fav ? 'Remove from favourites' : 'Add to favourites'"
+            @click="toggleFavourite(product.id)"
+          >
+            <v-icon size="22">{{ fav ? 'mdi-heart' : 'mdi-heart-outline' }}</v-icon>
+          </button>
+        </div>
+      </section>
+
+      <!-- Sheet -->
+      <section class="pd__sheet">
+        <div class="pd__body">
+          <div class="pd__block">
+            <h3>Description</h3>
+            <p class="pd__desc">{{ product.description }}</p>
+          </div>
+
+          <div class="pd__options">
+            <div v-if="showSizes" class="pd__block">
+              <h3 id="pd-size">Size</h3>
+              <div class="pd__sizes" role="radiogroup" aria-labelledby="pd-size">
+                <button
+                  v-for="s in sizes"
+                  :key="s"
+                  type="button"
+                  role="radio"
+                  class="pd__size"
+                  :class="{ 'pd__size--on': selectedSize === s }"
+                  :aria-checked="selectedSize === s"
+                  @click="selectedSize = s"
+                >
+                  {{ s }}
+                </button>
+              </div>
+            </div>
+
+            <div v-if="colors.length" class="pd__block">
+              <h3 id="pd-color">Color</h3>
+              <div class="pd__colors" role="radiogroup" aria-labelledby="pd-color">
+                <button
+                  v-for="c in colors"
+                  :key="c"
+                  type="button"
+                  role="radio"
+                  class="pd__color"
+                  :class="{ 'pd__color--on': selectedColor === c }"
+                  :style="{ backgroundColor: c.toLowerCase() }"
+                  :title="c"
+                  :aria-label="c"
+                  :aria-checked="selectedColor === c"
+                  @click="selectedColor = c"
+                >
+                  <v-icon v-if="selectedColor === c" size="16" :color="getContrastColor(c)">mdi-check</v-icon>
+                </button>
               </div>
             </div>
           </div>
-        </v-col>
-        <v-col cols="12" md="6" class="modal-description-col">
-          <h2 class="modal-title">{{ product?.title }}</h2>
-          <div class="modal-category text-uppercase text-grey-darken-1 mb-2">{{ product?.category }}</div>
-          <div class="d-flex align-center mb-2">
-            <v-rating :model-value="product?.rating?.rate || 4.5" color="#FFD700" background-color="#e0e0e0" half-increments readonly size="24" class="mr-2" />
-            <span class="modal-rating-text">{{ product?.rating?.rate || 4.5 }} ({{ product?.rating?.count || 120 }} reviews)</span>
-          </div>
-          <div class="modal-description mb-4">{{ product?.description }}</div>
-          <div class="modal-price mb-2">
-            <span v-if="isDiscounted" class="discount-message">
-              <v-icon class="voucher-icon mr-2" color="white">mdi-ticket-percent</v-icon>
-              New User Voucher! <span class="discount-highlight">10% OFF</span>
-            </span>
-            <span v-if="isDiscounted">
-              <span class="original-price">₱{{ (product?.price * conversionRate).toFixed(2) }}</span>
-              <span class="discounted-price">₱{{ (discountedPricePHP) }}</span>
-            </span>
-            <span v-else>
-              Price: <span class="font-weight-bold">₱{{ (product?.price * conversionRate).toFixed(2) }}</span>
-            </span>
+
+          <div class="pd__perk">
+            <v-icon size="20">mdi-ticket-percent-outline</v-icon>
+            <span>New user voucher <strong>10% off</strong> applied</span>
           </div>
 
-          <div class="shipping-info mb-2">
-            <span class="shipping-fee">
-              <v-icon class="shipping-icon mr-1" color="white">mdi-truck-delivery</v-icon>
-              Shipping Fee: <span class="font-weight-bold">${{ shippingFee }}</span>
-            </span>
-            <span class="shipping-guarantee">Shipping Guarantee: <span class="guarantee-highlight">100% Delivery or Money Back</span></span>
-          </div>
-          <div class="shipping-to mb-4">
-            <span class="font-weight-bold">Shipping to:</span>
-            <v-select
-              v-model="selectedCountry"
-              :items="countries"
-              label="Country"
-              class="shipping-select mr-2"
-              dense
-              outlined
-              hide-details
-              style="max-width: 160px;"
-              :allow-new="true"
-              :menu-props="{ closeOnContentClick: false }"
-              @update:search-input="onCountryInput"
-            />
-            <v-select
-              v-model="selectedCity"
-              :items="filteredCities"
-              label="City"
-              class="shipping-select"
-              dense
-              outlined
-              hide-details
-              style="max-width: 160px;"
-              :disabled="!selectedCountry"
-            />
-          </div>
-
-
-          <div class="modal-quantity mb-4">
-            <span class="font-weight-bold">Quantity:</span>
-            <div class="quantity-box d-flex align-center mt-2">
-              <v-btn icon size="small" @click="decrementQuantity" :disabled="quantity <= 1">
-                <v-icon>mdi-minus</v-icon>
-              </v-btn>
-              <v-text-field
-                v-model.number="quantity"
-                min="1"
-                type="number"
-                hide-details
-                class="quantity-input"
-                style="max-width: 5rem; min-width: 2rem; text-align: center;"
-                :step="1"
-                :readonly="false"
-                :single-line="true"
-              />
-              <v-btn icon size="small" @click="incrementQuantity">
-                <v-icon>mdi-plus</v-icon>
-              </v-btn>
+          <div class="pd__ship">
+            <div class="pd__ship-info">
+              <v-icon size="20">mdi-truck-delivery-outline</v-icon>
+              <span>Shipping <strong>{{ shippingFeeLabel }}</strong> · 100% delivery or money back</span>
+            </div>
+            <div class="pd__ship-to">
+              <v-select v-model="selectedCountry" :items="countries" placeholder="Country" hide-details aria-label="Country" />
+              <v-select v-model="selectedCity" :items="filteredCities" placeholder="City" hide-details :disabled="!selectedCountry" aria-label="City" />
             </div>
           </div>
-          <div class="modal-actions d-flex justify-center w-100 mb-4">
-            <v-btn class="mr-2 action-buy" size="large">Buy Now</v-btn>
-            <v-btn variant="outlined action-cart" size="large">
-              <v-icon class="cart-icon mr-2" color="white">mdi-cart</v-icon>
-              Add to Cart
-            </v-btn>
+        </div>
+
+        <footer class="pd__foot">
+          <div class="pd__buy">
+            <div class="pd__price">
+              <strong>{{ formatPHP(total) }}</strong>
+              <s>{{ formatPHP(originalTotal) }}</s>
+              <small v-if="lowStock" class="pd__stock">Only {{ maxQty }} left</small>
+            </div>
+            <div class="pd__qty" role="group" aria-label="Quantity">
+              <button type="button" aria-label="Decrease quantity" :disabled="quantity <= 1" @click="decrementQuantity">
+                <v-icon size="20">mdi-minus</v-icon>
+              </button>
+              <output>{{ quantity }}</output>
+              <button type="button" aria-label="Increase quantity" :disabled="quantity >= maxQty" @click="increase">
+                <v-icon size="20">mdi-plus</v-icon>
+              </button>
+            </div>
           </div>
-        </v-col>
-      </v-row>
-    </v-card>
+          <div class="pd__actions">
+            <v-btn class="pd__cart" variant="outlined" size="x-large" prepend-icon="mdi-cart-outline" @click="addCurrent(false)">Add to cart</v-btn>
+            <v-btn class="pd__now" color="primary" size="x-large" @click="addCurrent(true)">Buy now</v-btn>
+          </div>
+        </footer>
+      </section>
+    </article>
   </v-dialog>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue';
-import type { PropType } from 'vue';
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { addToCart, notify, toast } from './cartStore';
+import { isFavourite, toggleFavourite } from './favouritesStore';
 // @ts-ignore
 import { useProductDetailsModal } from '@/assets/js/product_details.js';
+import { formatPHP, pricePHP, hasSizes } from '@/assets/js/product_list.js';
+import { vFadeIn } from '@/directives/fadeIn';
 
-interface Product {
-  id: number;
-  title: string;
-  price: number;
-  description: string;
-  category: string;
-  image: string;
+const props = withDefaults(defineProps<{ show: boolean; product?: any; colors?: string[] }>(), {
+  product: null,
+  colors: () => [],
+});
+const emit = defineEmits<{ close: [] }>();
+
+const {
+  sizes, quantity, decrementQuantity, getContrastColor,
+  conversionRate, countries, selectedCountry, selectedCity, filteredCities,
+} = useProductDetailsModal(props);
+
+const DISCOUNT = 0.1;
+const SHIPPING_USD = 4.99;
+
+const rating = computed(() => props.product?.rating?.rate || 4.5);
+const reviews = computed(() => props.product?.rating?.count || 120);
+
+const unitPrice = computed(() => (props.product ? pricePHP(props.product) : 0));
+const originalTotal = computed(() => unitPrice.value * quantity.value);
+const total = computed(() => originalTotal.value * (1 - DISCOUNT));
+const shippingFeeLabel = formatPHP(SHIPPING_USD * conversionRate);
+
+const showSizes = computed(() => hasSizes(props.product?.category));
+const fav = computed(() => (props.product ? isFavourite(props.product.id) : false));
+
+// Stock: the quantity can't exceed what is available
+const maxQty = computed(() => Math.max(1, props.product?.available ?? 99));
+const lowStock = computed(() => maxQty.value <= 10);
+function increase() {
+  if (quantity.value < maxQty.value) quantity.value++;
 }
 
-export default defineComponent({
-  name: 'ProductDetailsModal',
-  props: {
-    show: {
-      type: Boolean,
-      required: true
-    },
-    product: {
-      type: Object as PropType<Product | null>,
-      default: null
-    },
-    colors: {
-      type: Array as PropType<string[]>,
-      default: () => []
-    }
+// Per-product selections reset each time a product is opened
+const selectedSize = ref('M');
+const selectedColor = ref('');
+watch(
+  () => props.product,
+  () => {
+    selectedSize.value = 'M';
+    quantity.value = 1;
   },
-  emits: ['close'],
-  setup(props) {
-    return useProductDetailsModal(props);
+);
+watch(
+  () => props.colors,
+  (c) => (selectedColor.value = c[0] ?? ''),
+  { immediate: true },
+);
+// Add the current selection to the cart; "Buy now" then goes straight to checkout
+const router = useRouter();
+function addCurrent(goToCart: boolean) {
+  const p = props.product;
+  if (!p) return;
+  const added = addToCart(
+    {
+      id: p.id, title: p.title, image: p.image, price: unitPrice.value,
+      size: showSizes.value ? selectedSize.value : '', color: selectedColor.value, max: maxQty.value,
+    },
+    quantity.value,
+  );
+  emit('close');
+  if (goToCart) {
+    toast.value.show = false;
+    router.push('/cart');
+  } else if (added === 0) {
+    notify('Already at maximum stock', { label: 'View cart', to: '/cart' }, p.title);
+  } else {
+    notify('Added to cart', { label: 'View cart', to: '/cart' }, p.title);
   }
+}
+
+watch(selectedCountry, () => {
+  selectedCity.value = filteredCities.value[0] ?? '';
 });
 </script>
 
 <style src="@/assets/css/product_details.css"></style>
-
