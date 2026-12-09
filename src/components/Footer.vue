@@ -105,7 +105,7 @@ const groups = [
 .site-footer__col a {
   color: inherit;
   text-decoration: none;
-  transition: color 0.15s;
+  transition: color var(--t-fast) var(--ease);
 }
 .site-footer__col a:hover {
   color: var(--ink);

@@ -1,14 +1,14 @@
 <template>
   <div v-if="order" class="done page">
     <div class="hero">
-      <span class="hero__icon"><v-icon size="40" color="white">mdi-check</v-icon></span>
+      <span class="hero__icon grainy"><v-icon size="40" color="white">mdi-check</v-icon></span>
       <h1>Thank you, {{ firstName }}!</h1>
       <p>Your order <strong>{{ order.id }}</strong> has been placed. We'll send updates to <strong>{{ order.customer.email }}</strong>.</p>
       <p class="hero__date">{{ placedOn }}</p>
     </div>
 
     <div class="grid">
-      <section class="card" aria-labelledby="items-title">
+      <section class="card items-card" aria-labelledby="items-title">
         <h2 id="items-title">Items</h2>
         <ul class="items">
           <li v-for="item in order.items" :key="item.key">
@@ -45,11 +45,20 @@
           <h2 id="pay-title"><v-icon size="20">mdi-wallet-outline</v-icon> Payment</h2>
           <p class="pay">{{ PAYMENT_LABELS[order.payment] }}</p>
         </section>
+        <!-- Sits with the other detail panels in the right column -->
+        <section class="card" aria-labelledby="qr-title">
+          <h2 id="qr-title"><v-icon size="20">mdi-qrcode</v-icon> Order code</h2>
+          <div class="qr-row">
+            <QrCode :value="orderUrl" :size="112" :label="`QR code for order ${order.id}`" />
+            <p class="qr-note">Scan to reopen this receipt. Saved in this browser only.</p>
+          </div>
+        </section>
       </div>
     </div>
 
     <div class="actions">
       <v-btn color="primary" size="large" to="/">Continue shopping</v-btn>
+      <v-btn variant="outlined" size="large" to="/orders">My orders</v-btn>
     </div>
   </div>
 </template>
@@ -60,6 +69,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { formatPHP } from '../assets/js/product_list.js';
 import { vFadeIn } from '../directives/fadeIn';
 import { getOrder, PAYMENT_LABELS } from './orderStore';
+import QrCode from './QrCode.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -70,6 +80,8 @@ const order = computed(() => getOrder(String(route.params.id)));
 watchEffect(() => {
   if (!order.value) router.replace('/');
 });
+
+const orderUrl = computed(() => new URL(`/order/${route.params.id}`, window.location.origin).href);
 
 const firstName = computed(() => order.value?.customer.name.trim().split(/\s+/)[0] ?? '');
 const placedOn = computed(() =>
@@ -97,8 +109,8 @@ const placedOn = computed(() =>
   place-items: center;
   margin-bottom: 12px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 14px 28px rgba(214, 61, 24, 0.35);
+  background: linear-gradient(140deg, var(--accent) 0%, oklch(63% 0.19 42) 100%);
+  box-shadow: 0 14px 28px oklch(58.4% 0.195 34 / 0.35);
 }
 .hero h1 {
   margin: 0;
@@ -124,11 +136,21 @@ const placedOn = computed(() =>
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: 20px;
-  align-items: start;
+  align-items: stretch;
 }
 .side {
   display: grid;
   gap: 20px;
+  align-content: start;
+}
+/* Items fills the row height so both columns end flush */
+.items-card {
+  display: flex;
+  flex-direction: column;
+}
+/* Soaks up the leftover height, keeping the totals pinned to the bottom */
+.items-card dl {
+  margin-top: auto;
 }
 .card {
   padding: 22px;
@@ -243,18 +265,42 @@ address {
 address strong {
   color: var(--ink);
 }
+.qr-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.qr-note {
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: 34ch;
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
 .pay {
   margin: 0;
   font-weight: 700;
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   justify-content: center;
   margin-top: 32px;
 }
 .actions .v-btn {
   min-width: 220px;
   font-weight: 800;
+}
+@media (max-width: 520px) {
+  .actions .v-btn {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
 }
 
 @media (max-width: 800px) {

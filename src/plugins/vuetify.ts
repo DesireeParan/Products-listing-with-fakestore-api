@@ -38,5 +38,14 @@ export default createVuetify({
     VBtn: { elevation: 0, rounded: 'xl', class: 'text-none' },
     VTextField: { variant: 'solo-filled', flat: true, density: 'comfortable', rounded: 'xl', color: 'primary' },
     VSelect: { variant: 'solo-filled', flat: true, density: 'comfortable', rounded: 'xl', color: 'primary' },
+    /**
+     * Menus close on scroll instead of Vuetify's default, which freezes the page
+     * behind them: an anchored menu can't follow its activator once the page
+     * moves, so closing beats leaving it stranded mid-screen.
+     *
+     * Deliberately NOT set on VOverlay: that would also catch v-dialog, and a
+     * modal must survive scrolling — closing a half-filled form would lose work.
+     */
+    VMenu: { scrollStrategy: 'close' },
   },
 })

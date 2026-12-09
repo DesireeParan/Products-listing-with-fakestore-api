@@ -26,29 +26,60 @@
             <span class="price-panel__dash">–</span>
             <v-text-field v-model.number="maxPrice" placeholder="Max" type="number" hide-details aria-label="Maximum price" />
           </div>
+          <p class="price-panel__title">Minimum rating</p>
+          <div class="price-panel__rates" role="group" aria-label="Minimum rating">
+            <button
+              v-for="r in RATING_STEPS"
+              :key="r"
+              class="rate"
+              :class="{ 'rate--on': minRating === r }"
+              :aria-pressed="minRating === r"
+              @click="minRating = minRating === r ? null : r"
+            >
+              <v-icon size="14" class="star-ico">mdi-star</v-icon>{{ r }}+
+            </button>
+          </div>
           <v-btn variant="text" size="small" color="primary" :disabled="!hasPriceFilter" @click="clearPrice">Clear</v-btn>
         </v-card>
       </v-menu>
     </div>
 
-    <!-- 2. Categories -->
-    <div class="cats" role="group" aria-label="Categories">
-      <button
-        v-for="cat in categoryOptions"
-        :key="cat.value"
-        class="cat"
-        :class="{ 'cat--on': selectedCategory === cat.value }"
-        :aria-pressed="selectedCategory === cat.value"
-        @click="selectedCategory = cat.value"
+    <!-- 2. Categories + sort -->
+    <div class="filterbar">
+      <div
+        ref="catsEl"
+        class="cats"
+        :class="{ 'cats--more-start': catsMoreStart, 'cats--more-end': catsMoreEnd }"
+        role="group"
+        aria-label="Categories"
+        @scroll.passive="syncCatsEdges"
       >
-        <span class="cat__icon"><v-icon size="24">{{ cat.icon }}</v-icon></span>
-        <span class="cat__label">{{ cat.title }}</span>
-      </button>
-      <!-- Categories arrive with the products -->
-      <span v-for="n in busy ? 4 : 0" :key="`sk${n}`" class="cat cat--sk" aria-hidden="true">
-        <span class="cat__icon sk" />
-        <span class="sk sk--line cat__sk-label" />
-      </span>
+        <button
+          v-for="cat in categoryOptions"
+          :key="cat.value"
+          class="cat"
+          :class="{ 'cat--on': selectedCategory === cat.value }"
+          :aria-pressed="selectedCategory === cat.value"
+          :aria-label="`${cat.title}, ${cat.count} ${cat.count === 1 ? 'product' : 'products'}`"
+          @click="selectedCategory = cat.value"
+        >
+          <v-icon size="18">{{ cat.icon }}</v-icon>
+          <span class="cat__label">{{ cat.title }}</span>
+          <b v-if="cat.count" class="cat__count">{{ cat.count }}</b>
+        </button>
+        <!-- Categories arrive with the products -->
+        <span v-for="n in busy ? 4 : 0" :key="`sk${n}`" class="cat cat--sk" aria-hidden="true">
+          <span class="sk sk--line cat__sk-label" />
+        </span>
+      </div>
+
+      <div class="filterbar__end">
+        <p v-if="!busy" class="filterbar__count" aria-live="polite">
+          <strong>{{ filteredProducts.length }}</strong>
+          {{ filteredProducts.length === 1 ? 'item' : 'items' }}
+        </p>
+        <v-select v-model="sortOption" :items="sortOptions" hide-details density="compact" variant="plain" class="sort sort--bar" aria-label="Sort products" />
+      </div>
     </div>
 
     <!-- 3. Special offers -->
@@ -65,7 +96,7 @@
         <article
           v-for="(item, i) in featured"
           :key="item.id"
-          class="banner"
+          class="banner grainy"
           :class="i === 0 ? 'banner--accent' : 'banner--dark'"
           tabindex="0"
           @click="openProduct(item)"
@@ -86,10 +117,8 @@
       <div class="section__head">
         <h2 id="rec-title" class="section__title">
           {{ selectedCategory === 'favourites' ? 'Favourites' : 'Recommended' }}
-          <small v-if="!busy" aria-live="polite">{{ filteredProducts.length }}</small>
         </h2>
         <div class="section__tools">
-          <v-select v-model="sortOption" :items="sortOptions" hide-details class="sort" aria-label="Sort products" />
           <v-btn color="primary" prepend-icon="mdi-plus" @click="showAddProduct = true">Add</v-btn>
         </div>
       </div>
@@ -153,10 +182,12 @@
               </button>
             </div>
             <div class="card__body">
-              <h3 class="card__title">{{ product.title }}</h3>
+              <h3 class="card__title">
+                <router-link :to="`/product/${product.id}`" @click.stop>{{ product.title }}</router-link>
+              </h3>
               <p class="card__sub">
                 <template v-if="product.rating?.rate">
-                  <v-icon size="14" color="#f5a524">mdi-star</v-icon>{{ product.rating.rate }} ·
+                  <v-icon size="14" class="star-ico">mdi-star</v-icon>{{ product.rating.rate }} ·
                 </template>
                 {{ formatSold(product.sold) }} sold
               </p>
@@ -175,19 +206,40 @@
       </template>
     </section>
 
+    <!-- 5. Recently viewed -->
+    <section v-if="recentProducts.length > 1" class="section" aria-labelledby="recent-title">
+      <div class="section__head">
+        <h2 id="recent-title" class="section__title">Recently viewed</h2>
+        <v-btn variant="text" size="small" color="primary" @click="clearRecent">Clear</v-btn>
+      </div>
+      <!-- A scrolling strip: it is a secondary shelf, so it never pushes the grid down -->
+      <ul class="recent">
+        <li v-for="product in recentProducts" :key="product.id">
+          <button class="recent__item" @click="openProduct(product)">
+            <span class="recent__media"><img :src="product.image" :alt="product.title" loading="lazy" v-fade-in /></span>
+            <span class="recent__body">
+              <span class="recent__title">{{ product.title }}</span>
+              <span class="recent__price">{{ formatPHP(pricePHP(product)) }}</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+    </section>
+
     <ProductDetailsModal :show="showModal" :product="selectedProduct" :colors="availableColors" @close="showModal = false" />
     <AddProductModal :show="showAddProduct" @add="addProductFromModal" @close="showAddProduct = false" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   sharedProducts as products, categories, loading, loaded, loadError, loadProducts, addUserProduct,
 } from './productStore';
 import { vFadeIn } from '../directives/fadeIn';
 import { favourites, isFavourite, toggleFavourite } from './favouritesStore';
+import { recentIds, markViewed, clearRecent } from './recentStore';
 import { notify } from './cartStore';
 import AddProductModal from './AddProductModal.vue';
 import ProductDetailsModal from './ProductDetailsModal.vue';
@@ -195,6 +247,7 @@ import { formatSold, formatPHP, pricePHP, colorsFor } from '../assets/js/product
 import type { Product } from './types';
 
 const PAGE_SIZE = 12;
+const RATING_STEPS = [3, 4, 4.5];
 
 // Skeletons show from the first paint until the products have arrived (or failed)
 const busy = computed(() => loading.value || (!loaded.value && !loadError.value));
@@ -203,6 +256,7 @@ const sortOptions = [
   { title: 'Popular', value: 'popular' },
   { title: 'Price: low to high', value: 'price-asc' },
   { title: 'Price: high to low', value: 'price-desc' },
+  { title: 'Top rated', value: 'rating' },
 ];
 const SORT_VALUES = sortOptions.map((o) => o.value);
 
@@ -227,6 +281,7 @@ const selectedCategory = ref(str(route.query.cat) || 'all');
 const sortOption = ref(SORT_VALUES.includes(str(route.query.sort)) ? str(route.query.sort) : 'popular');
 const minPrice = ref<number | null>(num(route.query.min));
 const maxPrice = ref<number | null>(num(route.query.max));
+const minRating = ref<number | null>(num(route.query.rate));
 
 function applyQuery(q: Record<string, unknown>) {
   search.value = str(q.q);
@@ -234,30 +289,54 @@ function applyQuery(q: Record<string, unknown>) {
   sortOption.value = SORT_VALUES.includes(str(q.sort)) ? str(q.sort) : 'popular';
   minPrice.value = num(q.min);
   maxPrice.value = num(q.max);
+  minRating.value = num(q.rate);
 }
 // Links such as "Favourites" in the footer change the query while this page is open
 watch(() => route.query, (q) => {
   const next = JSON.stringify(buildQuery());
-  const incoming = JSON.stringify(buildQuery({ q: str(q.q), cat: str(q.cat) || 'all', sort: SORT_VALUES.includes(str(q.sort)) ? str(q.sort) : 'popular', min: num(q.min), max: num(q.max) }));
+  const incoming = JSON.stringify(buildQuery({ q: str(q.q), cat: str(q.cat) || 'all', sort: SORT_VALUES.includes(str(q.sort)) ? str(q.sort) : 'popular', min: num(q.min), max: num(q.max), rate: num(q.rate) }));
   if (next !== incoming) applyQuery(q);
 });
 
-function buildQuery(v = { q: search.value, cat: selectedCategory.value, sort: sortOption.value, min: minPrice.value, max: maxPrice.value }) {
+function buildQuery(v = { q: search.value, cat: selectedCategory.value, sort: sortOption.value, min: minPrice.value, max: maxPrice.value, rate: minRating.value }) {
   const query: Record<string, string> = {};
   if (v.q?.trim()) query.q = v.q.trim();
   if (v.cat && v.cat !== 'all') query.cat = v.cat;
   if (v.sort !== 'popular') query.sort = v.sort;
   if (v.min) query.min = String(v.min);
   if (v.max) query.max = String(v.max);
+  if (v.rate) query.rate = String(v.rate);
   return query;
 }
 
 let queryTimer: ReturnType<typeof setTimeout> | undefined;
-watch([search, selectedCategory, sortOption, minPrice, maxPrice], () => {
+watch([search, selectedCategory, sortOption, minPrice, maxPrice, minRating], () => {
   clearTimeout(queryTimer);
   queryTimer = setTimeout(() => router.replace({ query: buildQuery() }), 250);
 });
 onUnmounted(() => clearTimeout(queryTimer));
+
+// --- Category row: fade an edge only when it actually scrolls ---
+const catsEl = ref<HTMLElement | null>(null);
+const catsMoreStart = ref(false);
+const catsMoreEnd = ref(false);
+
+function syncCatsEdges() {
+  const el = catsEl.value;
+  if (!el) return;
+  // 1px of slack: fractional scroll widths otherwise leave the end fade stuck on
+  const max = el.scrollWidth - el.clientWidth;
+  catsMoreStart.value = el.scrollLeft > 1;
+  catsMoreEnd.value = el.scrollLeft < max - 1;
+}
+
+let catsObserver: ResizeObserver | undefined;
+onMounted(() => {
+  if (!catsEl.value) return;
+  catsObserver = new ResizeObserver(syncCatsEdges);
+  catsObserver.observe(catsEl.value);
+});
+onUnmounted(() => catsObserver?.disconnect());
 
 // --- Modal state ---
 const showModal = ref(false);
@@ -267,21 +346,32 @@ const availableColors = ref<string[]>([]);
 
 const onFavourites = computed(() => selectedCategory.value === 'favourites');
 
+/** Shorter, correctly spelled names; the API's own strings stay the filter values. */
+const categoryLabels: Record<string, string> = {
+  jewelery: 'Jewellery',
+  "men's clothing": "Men's",
+  "women's clothing": "Women's",
+};
+
 const categoryOptions = computed(() => [
-  { title: 'All', value: 'all', icon: categoryIcons.all },
-  { title: 'Favourites', value: 'favourites', icon: categoryIcons.favourites },
+  { title: 'All', value: 'all', icon: categoryIcons.all, count: products.value.length },
+  { title: 'Favourites', value: 'favourites', icon: categoryIcons.favourites, count: favourites.value.length },
   ...categories.value.map((c) => ({
-    title: c.replace(/ clothing$/, '').replace(/^./, (ch) => ch.toUpperCase()),
+    title: categoryLabels[c] ?? c.replace(/^./, (ch) => ch.toUpperCase()),
     value: c,
     icon: categoryIcons[c] ?? 'mdi-tag-outline',
+    count: products.value.filter((p) => p.category === c).length,
   })),
 ]);
 
-const hasPriceFilter = computed(() => !!minPrice.value || !!maxPrice.value);
+watch(categoryOptions, () => nextTick(syncCatsEdges), { flush: 'post' });
+
+const hasPriceFilter = computed(() => !!minPrice.value || !!maxPrice.value || !!minRating.value);
 
 function clearPrice() {
   minPrice.value = null;
   maxPrice.value = null;
+  minRating.value = null;
 }
 
 function resetFilters() {
@@ -303,6 +393,8 @@ const filteredProducts = computed(() => {
     const price = pricePHP(p);
     if (min !== null && price < min) return false;
     if (max !== null && price > max) return false;
+    // Products with no rating (user-added) are hidden once a minimum is asked for
+    if (minRating.value && (p.rating?.rate ?? 0) < minRating.value) return false;
     return true;
   });
 
@@ -310,15 +402,23 @@ const filteredProducts = computed(() => {
     popular: (a, b) => (b.sold ?? 0) - (a.sold ?? 0),
     'price-asc': (a, b) => pricePHP(a) - pricePHP(b),
     'price-desc': (a, b) => pricePHP(b) - pricePHP(a),
+    rating: (a, b) => (b.rating?.rate ?? 0) - (a.rating?.rate ?? 0) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0),
   };
   return [...list].sort(sorters[sortOption.value]);
 });
 
 // --- "Load more": show a page at a time, start over when the filters change ---
 const visibleCount = ref(PAGE_SIZE);
-watch([search, selectedCategory, sortOption, minPrice, maxPrice], () => (visibleCount.value = PAGE_SIZE));
+watch([search, selectedCategory, sortOption, minPrice, maxPrice, minRating], () => (visibleCount.value = PAGE_SIZE));
 const visibleProducts = computed(() => filteredProducts.value.slice(0, visibleCount.value));
 const hasMore = computed(() => visibleCount.value < filteredProducts.value.length);
+
+/** Recently viewed, in view order; ids whose product is gone are dropped. */
+const recentProducts = computed(() =>
+  recentIds.value
+    .map((id) => products.value.find((p) => p.id === id))
+    .filter((p): p is any => !!p),
+);
 
 // Promo banners: the two best sellers, shown only on the unfiltered view
 const featured = computed(() => [...products.value].sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0)).slice(0, 2));
@@ -339,6 +439,7 @@ function openProduct(product: Product) {
   selectedProduct.value = product;
   availableColors.value = colorsFor(product);
   showModal.value = true;
+  markViewed(product.id);
 }
 
 function addProductFromModal(input: any) {
@@ -401,60 +502,343 @@ function addProductFromModal(input: any) {
 .price-panel__dash {
   color: var(--ink-soft);
 }
-
-/* Categories */
-.cats {
+.price-panel__rates {
+  justify-self: stretch;
   display: flex;
   gap: 8px;
-  margin: 24px calc(var(--gutter) * -1) 0;
-  padding: 0 var(--gutter) 4px;
+}
+.rate {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-mid);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+.rate:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.rate--on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.rate--on .star-ico {
+  color: #fff;
+}
+.rate:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Recently viewed — a horizontal shelf below the grid */
+.recent {
+  display: flex;
+  gap: 20px;
+  margin: 0;
+  /* Top/side padding leaves room for the tile's 4px hover lift and focus ring */
+  padding: 6px 4px 14px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.recent li {
+  flex: none;
+  scroll-snap-align: start;
+}
+/* Same visual language as .card in the grid, at a smaller scale:
+   borderless, square tile, title clamped to two lines, price below. */
+.recent__item {
+  width: 160px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+.recent__media {
+  --pad: 22px;
+  position: relative;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--tile);
+  border-radius: var(--radius);
+  transition: box-shadow var(--t-base) var(--ease), transform var(--t-base) var(--ease);
+}
+.recent__media img {
+  position: absolute;
+  inset: var(--pad);
+  width: calc(100% - var(--pad) * 2);
+  height: calc(100% - var(--pad) * 2);
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  transition: opacity var(--t-slow) var(--ease), transform var(--t-slow) var(--ease);
+}
+.recent__item:hover .recent__media,
+.recent__item:focus-visible .recent__media {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 34px var(--shadow-strong);
+}
+.recent__item:active .recent__media {
+  transform: translateY(-1px) scale(0.985);
+  transition-duration: var(--t-fast);
+}
+.recent__item:hover .recent__media img {
+  transform: scale(1.05);
+}
+.recent__item:focus-visible .recent__media {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.recent__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 4px 0;
+}
+.recent__title {
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.4;
+  min-height: 2.8em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card__title a {
+  color: inherit;
+  text-decoration: none;
+}
+.card__title a:hover {
+  text-decoration: underline;
+}
+.card__title a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.recent__price {
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 0.98rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--accent-text);
+}
+
+/* Categories */
+/* Category pills + sort.
+   Pills sit left and scroll on their own; the count and sort stay pinned right. */
+.filterbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+.filterbar__end {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.filterbar__count {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.filterbar__count strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.cats {
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  padding: 2px 0 6px;
   overflow-x: auto;
   scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+/* Only fade an edge there is actually more content past: an unconditional
+   mask dims the last pill even when the row fits. */
+.cats--more-end {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+}
+.cats--more-start {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px);
+  mask-image: linear-gradient(90deg, transparent, #000 32px);
+}
+.cats--more-start.cats--more-end {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
 }
 .cats::-webkit-scrollbar {
   display: none;
 }
+
 .cat {
   flex: none;
-  width: 84px;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-soft);
+  scroll-snap-align: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-mid);
   font: inherit;
-  cursor: pointer;
-}
-.cat__icon {
-  width: 60px;
-  height: 60px;
-  display: grid;
-  place-items: center;
-  border-radius: 20px;
-  background: var(--tint);
-  color: var(--ink);
-  transition: background 0.2s, color 0.2s, transform 0.2s;
-}
-.cat:hover .cat__icon {
-  transform: translateY(-2px);
-}
-.cat--on .cat__icon {
-  background: var(--accent);
-  color: #fff;
-  box-shadow: 0 10px 20px rgba(214, 61, 24, 0.3);
-}
-.cat__label {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
-.cat--on .cat__label {
+.cat:hover {
+  border-color: var(--accent);
   color: var(--ink);
 }
-.cat:focus-visible .cat__icon {
+.cat:active {
+  transform: scale(0.96);
+}
+.cat:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+.cat--on {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff;
+}
+.cat--on:hover {
+  color: #fff;
+}
+
+.cat__label {
+  line-height: 1;
+}
+/* The count rides inside the pill, dimmed so the label leads */
+/* The count sits in its own chip so it reads as a separate token rather than
+   trailing digits, and keeps that contrast once the pill fills with accent. */
+.cat__count {
+  min-width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  margin-right: -4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--ink-mid);
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.cat:hover .cat__count {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+/* Solid white on the filled pill: a translucent chip would muddy the accent */
+.cat--on .cat__count,
+.cat--on:hover .cat__count {
+  background: #fff;
+  color: var(--accent-text);
+}
+
+.cat--sk {
+  width: 104px;
+  cursor: default;
+  border-color: transparent;
+  background: none;
+  padding: 0;
+}
+.cat__sk-label {
+  width: 100%;
+  height: 38px;
+  border-radius: 999px;
+}
+
+/* Sort, pinned to the right of the filter bar */
+.sort--bar {
+  width: 164px;
+  flex: none;
+}
+/* The tint is painted by .v-field, so the inset has to live there: padding on
+   the inner input leaves the pill flush against the text and the chevron. */
+.sort--bar :deep(.v-field) {
+  padding: 0 6px 0 14px;
+  border-radius: 999px;
+}
+.sort--bar :deep(.v-field__input) {
+  padding: 0;
+  min-height: 38px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.sort--bar :deep(.v-field__append-inner) {
+  padding-top: 0;
+  align-items: center;
+}
+
+@media (max-width: 700px) {
+  /* Stacks so the pills keep full width to scroll in */
+  .filterbar {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .cats {
+    order: 2;
+    width: 100%;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 2px var(--gutter) 6px;
+  }
+  /* Full-bleed here, so the start fade clears the gutter it scrolls under */
+  .cats--more-start {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--gutter));
+    mask-image: linear-gradient(90deg, transparent, #000 var(--gutter));
+  }
+  .cats--more-start.cats--more-end {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--gutter), #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--gutter), #000 calc(100% - 32px), transparent);
+  }
+  .filterbar__end {
+    order: 1;
+    width: 100%;
+    margin-left: 0;
+    padding-left: 0;
+    justify-content: space-between;
+  }
 }
 
 /* Sections */
@@ -476,23 +860,10 @@ function addProductFromModal(input: any) {
 .section__head .section__title {
   margin: 0;
 }
-.section__title small {
-  margin-left: 6px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--tint);
-  color: var(--ink-soft);
-  font-size: 0.75rem;
-  font-weight: 700;
-  vertical-align: middle;
-}
 .section__tools {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.sort {
-  width: 190px;
 }
 .sort :deep(.v-field) {
   background: var(--tint);
@@ -518,18 +889,26 @@ function addProductFromModal(input: any) {
   overflow: hidden;
   cursor: pointer;
   outline: none;
-  transition: transform 0.25s, box-shadow 0.25s;
+  transition: transform var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease);
 }
 .banner:hover,
 .banner:focus-visible {
-  transform: translateY(-3px);
-  box-shadow: 0 18px 36px var(--shadow);
+  transform: translateY(-4px) scale(1.012);
+  box-shadow: 0 20px 40px var(--shadow-strong);
+}
+.banner:active {
+  transform: translateY(-1px) scale(0.995);
+  transition-duration: var(--t-fast);
 }
 .banner--accent {
-  background: linear-gradient(135deg, #c9360f 0%, #de4a1d 100%);
+  background:
+    radial-gradient(120% 140% at 12% 0%, oklch(66% 0.19 44 / 0.85) 0%, transparent 60%),
+    linear-gradient(135deg, oklch(55.4% 0.189 34) 0%, oklch(61.1% 0.192 36) 100%);
 }
 .banner--dark {
-  background: linear-gradient(135deg, #1f2230 0%, #3a3f55 100%);
+  background:
+    radial-gradient(120% 140% at 12% 0%, oklch(46% 0.06 278 / 0.9) 0%, transparent 60%),
+    linear-gradient(135deg, oklch(25.5% 0.027 275) 0%, oklch(37.2% 0.038 274) 100%);
 }
 .banner__text {
   min-width: 0;
@@ -540,7 +919,7 @@ function addProductFromModal(input: any) {
 .banner__tag {
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
+  background: oklch(100% 0 0 / 0.22);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -568,7 +947,7 @@ function addProductFromModal(input: any) {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
 }
 .banner__img img {
   max-width: 100%;
@@ -598,7 +977,7 @@ function addProductFromModal(input: any) {
   overflow: hidden;
   background: var(--tile);
   border-radius: var(--radius);
-  transition: box-shadow 0.25s, transform 0.25s;
+  transition: box-shadow var(--t-base) var(--ease), transform var(--t-base) var(--ease);
 }
 /* Absolutely positioned so the image's own size can never stretch the tile */
 .card__media img {
@@ -608,12 +987,16 @@ function addProductFromModal(input: any) {
   height: calc(100% - var(--pad) * 2);
   object-fit: contain;
   mix-blend-mode: multiply;
-  transition: opacity 0.4s ease, transform 0.35s;
+  transition: opacity var(--t-slow) var(--ease), transform var(--t-slow) var(--ease);
 }
 .card:hover .card__media,
 .card:focus-visible .card__media {
-  transform: translateY(-3px);
-  box-shadow: 0 16px 32px var(--shadow);
+  transform: translateY(-4px);
+  box-shadow: 0 18px 34px var(--shadow-strong);
+}
+.card:active .card__media {
+  transform: translateY(-1px) scale(0.985);
+  transition-duration: var(--t-fast);
 }
 .card:hover .card__media img {
   transform: scale(1.05);
@@ -632,17 +1015,39 @@ function addProductFromModal(input: any) {
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: #fff;
-  color: #666c7c;
+  background: var(--surface);
+  color: var(--ink-soft);
   cursor: pointer;
-  box-shadow: 0 4px 10px rgba(31, 34, 48, 0.1);
-  transition: color 0.15s, transform 0.15s;
+  box-shadow: 0 4px 10px var(--shadow);
+  transition: color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease-spring),
+    box-shadow var(--t-fast) var(--ease);
+}
+/* Invisible 44px target around the 34px button — Fitts's law without
+   changing how it looks. */
+.card__like::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
 }
 .card__like:hover {
-  transform: scale(1.1);
+  transform: scale(1.12);
+  box-shadow: 0 6px 14px var(--shadow-strong);
+}
+.card__like:active {
+  transform: scale(0.9);
 }
 .card__like--on {
   color: var(--accent);
+}
+/* Exaggerated confirmation the moment a favourite is set */
+.card__like--on .v-icon {
+  animation: pop 320ms var(--ease-spring);
+}
+@keyframes pop {
+  0% { transform: scale(0.6); }
+  45% { transform: scale(1.3); }
+  100% { transform: scale(1); }
 }
 .card__body {
   flex: 1;
@@ -671,6 +1076,9 @@ function addProductFromModal(input: any) {
 .card__sub .v-icon {
   margin: -2px 3px 0 0;
 }
+.star-ico {
+  color: var(--star);
+}
 .card__foot {
   display: flex;
   align-items: center;
@@ -689,11 +1097,11 @@ function addProductFromModal(input: any) {
   display: grid;
   place-items: center;
   border-radius: 10px;
-  background: var(--accent);
-  transition: transform 0.15s;
+  background: linear-gradient(140deg, var(--accent) 0%, oklch(63% 0.19 42) 100%);
+  transition: transform var(--t-fast) var(--ease-spring);
 }
 .card:hover .card__add {
-  transform: scale(1.1);
+  transform: scale(1.12) rotate(90deg);
 }
 
 /* Skeletons: same geometry as the real cards, categories and banners, so nothing jumps on load */
@@ -705,9 +1113,6 @@ function addProductFromModal(input: any) {
 }
 .cat--sk {
   cursor: default;
-}
-.cat--sk .cat__icon {
-  box-shadow: none;
 }
 .cat__sk-label {
   width: 48px;
@@ -811,7 +1216,7 @@ function addProductFromModal(input: any) {
   .section__head {
     flex-wrap: wrap;
   }
-  .sort {
+  .sort--bar {
     width: 150px;
   }
   .grid {

@@ -175,11 +175,22 @@
 /* Category pills */
 .pm__pills {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.pm__pills::-webkit-scrollbar {
+  display: none;
 }
 .pm__pill {
-  padding: 9px 16px;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 9px 12px;
   border: 1.5px solid transparent;
   border-radius: 999px;
   background: var(--tint);

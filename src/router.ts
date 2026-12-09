@@ -9,7 +9,9 @@ const routes: RouteRecordRaw[] = [
   { path: '/', component: ProductList },
   { path: '/lists', component: ProductMgmt },
   { path: '/cart', component: Cart },
+  { path: '/product/:id', component: () => import('./components/ProductPage.vue') },
   { path: '/checkout', component: () => import('./components/Checkout.vue') },
+  { path: '/orders', component: () => import('./components/OrderHistory.vue') },
   { path: '/order/:id', component: () => import('./components/OrderConfirmation.vue') },
 ];
 

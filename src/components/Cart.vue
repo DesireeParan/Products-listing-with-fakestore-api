@@ -79,7 +79,7 @@
             aria-label="Coupon code"
             @update:model-value="couponError = ''"
           />
-          <v-btn type="submit" variant="flat" color="primary" :disabled="!code.trim()">Apply</v-btn>
+          <v-btn type="submit" variant="flat" class="coupon__apply" :disabled="!code.trim()">Apply</v-btn>
         </form>
         <p v-if="coupon" class="coupon__applied">
           <v-icon size="16">mdi-ticket-percent-outline</v-icon>
@@ -295,11 +295,14 @@ function submitCoupon() {
   background: transparent;
   color: var(--ink-soft);
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
 .item__remove:hover {
   background: var(--accent-soft);
   color: var(--accent-text);
+}
+.item__remove:active {
+  transform: scale(0.9);
 }
 .item__total {
   grid-area: total;
@@ -323,10 +326,13 @@ function submitCoupon() {
   place-items: center;
   border: 0;
   border-radius: 10px;
-  background: var(--accent);
+  background: linear-gradient(140deg, var(--accent) 0%, oklch(63% 0.19 42) 100%);
   color: #fff;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease-spring);
+}
+.qty button:active:not(:disabled) {
+  transform: scale(0.88);
 }
 .qty button:hover:not(:disabled) {
   background: var(--accent-hover);
@@ -387,10 +393,43 @@ function submitCoupon() {
 }
 .coupon :deep(.v-field) {
   background: var(--surface);
+  border: 1px solid oklch(88% 0.008 286);
+  border-radius: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.coupon .v-btn {
+.coupon :deep(.v-field:hover) {
+  border-color: oklch(80% 0.012 286);
+}
+.coupon :deep(.v-field.v-field--focused) {
+  border-color: var(--ink-mid);
+  box-shadow: 0 0 0 3px oklch(88% 0.008 286 / 0.35);
+}
+.coupon :deep(.v-field--error) {
+  border-color: rgb(var(--v-theme-error));
+}
+.coupon :deep(.v-field__outline) {
+  display: none;
+}
+.coupon :deep(input::placeholder) {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+.coupon .v-btn.coupon__apply {
   height: 48px;
   font-weight: 800;
+  border-radius: 12px;
+  background: oklch(90% 0.006 286);
+  color: var(--ink-mid);
+  box-shadow: none;
+}
+.coupon .v-btn.coupon__apply:hover {
+  background: oklch(85% 0.008 286);
+  color: var(--ink);
+}
+.coupon .v-btn.coupon__apply.v-btn--disabled {
+  background: oklch(93% 0.004 286) !important;
+  color: var(--ink-faint) !important;
+  opacity: 1;
 }
 .coupon__hint,
 .coupon__applied {
