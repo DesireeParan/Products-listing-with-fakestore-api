@@ -14,16 +14,16 @@
           <h2 id="contact-title"><span>1</span> Contact</h2>
           <div class="fields">
             <div class="field field--full">
-              <label for="co-name">Full name</label>
-              <v-text-field id="co-name" v-model="form.name" autocomplete="name" placeholder="Juan Dela Cruz" hide-details="auto" :error-messages="err('name')" @blur="touch('name')" />
+              <label for="co-name">Full name <abbr class="req" title="Required" aria-label="required">*</abbr></label>
+              <v-text-field id="co-name" required aria-required="true" v-model="form.name" autocomplete="name" placeholder="Juan Dela Cruz" hide-details="auto" :error-messages="err('name')" @blur="touch('name')" />
             </div>
             <div class="field">
-              <label for="co-email">Email</label>
-              <v-text-field id="co-email" v-model="form.email" type="email" autocomplete="email" placeholder="you@example.com" hide-details="auto" :error-messages="err('email')" @blur="touch('email')" />
+              <label for="co-email">Email <abbr class="req" title="Required" aria-label="required">*</abbr></label>
+              <v-text-field id="co-email" required aria-required="true" v-model="form.email" type="email" autocomplete="email" placeholder="you@example.com" hide-details="auto" :error-messages="err('email')" @blur="touch('email')" />
             </div>
             <div class="field">
-              <label for="co-phone">Phone</label>
-              <v-text-field id="co-phone" v-model="form.phone" type="tel" autocomplete="tel" placeholder="0912 345 6789" hide-details="auto" :error-messages="err('phone')" @blur="touch('phone')" />
+              <label for="co-phone">Phone <abbr class="req" title="Required" aria-label="required">*</abbr></label>
+              <v-text-field id="co-phone" required aria-required="true" v-model="form.phone" type="tel" autocomplete="tel" placeholder="0912 345 6789" hide-details="auto" :error-messages="err('phone')" @blur="touch('phone')" />
             </div>
           </div>
         </section>
@@ -33,20 +33,20 @@
           <h2 id="address-title"><span>2</span> Delivery address</h2>
           <div class="fields">
             <div class="field field--full">
-              <label for="co-street">Street address</label>
-              <v-text-field id="co-street" v-model="form.street" autocomplete="street-address" placeholder="House no., street, barangay" hide-details="auto" :error-messages="err('street')" @blur="touch('street')" />
+              <label for="co-street">Street address <abbr class="req" title="Required" aria-label="required">*</abbr></label>
+              <v-text-field id="co-street" required aria-required="true" v-model="form.street" autocomplete="street-address" placeholder="House no., street, barangay" hide-details="auto" :error-messages="err('street')" @blur="touch('street')" />
             </div>
             <div class="field">
-              <label for="co-city">City</label>
-              <v-text-field id="co-city" v-model="form.city" autocomplete="address-level2" placeholder="Manila" hide-details="auto" :error-messages="err('city')" @blur="touch('city')" />
+              <label for="co-city">City <abbr class="req" title="Required" aria-label="required">*</abbr></label>
+              <v-text-field id="co-city" required aria-required="true" v-model="form.city" autocomplete="address-level2" placeholder="Manila" hide-details="auto" :error-messages="err('city')" @blur="touch('city')" />
             </div>
             <div class="field">
-              <label for="co-region">Province / region</label>
-              <v-text-field id="co-region" v-model="form.region" autocomplete="address-level1" placeholder="Metro Manila" hide-details="auto" :error-messages="err('region')" @blur="touch('region')" />
+              <label for="co-region">Province / region <abbr class="req" title="Required" aria-label="required">*</abbr></label>
+              <v-text-field id="co-region" required aria-required="true" v-model="form.region" autocomplete="address-level1" placeholder="Metro Manila" hide-details="auto" :error-messages="err('region')" @blur="touch('region')" />
             </div>
             <div class="field">
-              <label for="co-postal">Postal code</label>
-              <v-text-field id="co-postal" v-model="form.postal" inputmode="numeric" autocomplete="postal-code" placeholder="1000" hide-details="auto" :error-messages="err('postal')" @blur="touch('postal')" />
+              <label for="co-postal">Postal code <abbr class="req" title="Required" aria-label="required">*</abbr></label>
+              <v-text-field id="co-postal" required aria-required="true" v-model="form.postal" inputmode="numeric" autocomplete="postal-code" placeholder="1000" hide-details="auto" :error-messages="err('postal')" @blur="touch('postal')" />
             </div>
           </div>
         </section>
@@ -230,7 +230,7 @@ function submit() {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--accent);
+  background: linear-gradient(140deg, var(--accent) 0%, oklch(63% 0.19 42) 100%);
   color: #fff;
   font-size: 0.8rem;
 }
@@ -247,6 +247,12 @@ function submit() {
   margin: 0 0 8px 4px;
   font-size: 0.8rem;
   font-weight: 800;
+}
+.req {
+  color: #d32f2f;
+  text-decoration: none;
+  font-weight: 800;
+  cursor: help;
 }
 .field :deep(.v-field) {
   background: var(--tint);
@@ -274,10 +280,13 @@ function submit() {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
 .pay__opt:hover {
   border-color: var(--accent);
+}
+.pay__opt:active {
+  transform: scale(0.99);
 }
 .pay__opt--on {
   border-color: var(--accent);
@@ -390,7 +399,7 @@ function submit() {
   display: grid;
   place-items: center;
   border-radius: 10px;
-  background: var(--accent);
+  background: linear-gradient(140deg, var(--accent) 0%, oklch(63% 0.19 42) 100%);
   color: #fff;
   font-size: 0.7rem;
 }

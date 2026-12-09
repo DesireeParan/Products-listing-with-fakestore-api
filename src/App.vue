@@ -3,19 +3,32 @@
     <v-app-bar flat height="72" class="app-bar">
       <div class="app-bar__inner">
         <router-link to="/" class="brand" aria-label="MDP Store home">
-          <span class="brand__mark"><v-icon size="20" color="white">mdi-shopping</v-icon></span>
+          <span class="brand__mark grainy"><v-icon size="20" color="white">mdi-shopping</v-icon></span>
           <span>MDP <em>Store</em></span>
         </router-link>
 
         <nav class="app-nav d-none d-md-flex" aria-label="Primary">
-          <router-link v-for="link in links" :key="link.to" :to="link.to" class="app-nav__link">
+          <router-link
+            v-for="link in links"
+            :key="link.to"
+            :to="link.to"
+            class="app-nav__link"
+            :class="{ 'app-nav__link--on': isCurrent(link) }"
+            :aria-current="isCurrent(link) ? 'page' : undefined"
+          >
             {{ link.label }}
           </router-link>
         </nav>
 
         <div class="app-bar__actions">
           <v-badge :content="cartCount" :model-value="cartCount > 0" color="primary" offset-x="2" offset-y="2">
-            <router-link to="/cart" class="round-btn" :class="{ 'round-btn--bump': bump }" :aria-label="`Cart, ${cartCount} items`">
+            <router-link
+              to="/cart"
+              class="round-btn"
+              :class="{ 'round-btn--bump': bump, 'round-btn--active': onCart }"
+              :aria-current="onCart ? 'page' : undefined"
+              :aria-label="`Cart, ${cartCount} items`"
+            >
               <v-icon>mdi-cart-outline</v-icon>
             </router-link>
           </v-badge>
@@ -34,8 +47,8 @@
     <AppFooter class="d-none d-md-block" />
 
     <!-- Mobile tab bar -->
-    <v-bottom-navigation class="tab-bar d-md-none" color="primary" grow>
-      <v-btn v-for="link in tabs" :key="link.to" :to="link.to" :value="link.to" exact>
+    <v-bottom-navigation class="tab-bar d-md-none" :model-value="activeTab" color="primary" grow>
+      <v-btn v-for="link in tabs" :key="link.to" :to="link.to" :value="link.to">
         <v-badge v-if="link.to === '/cart'" :content="cartCount" :model-value="cartCount > 0" color="primary" offset-x="-2" offset-y="-2">
           <v-icon>{{ link.icon }}</v-icon>
         </v-badge>
@@ -46,7 +59,7 @@
 
     <v-snackbar v-model="toast.show" :timeout="3500" class="toast" location="bottom">
       <div class="toast__msg" role="status">
-        <span class="toast__icon"><v-icon size="18" color="white">mdi-check</v-icon></span>
+        <span class="toast__icon grainy"><v-icon size="18" color="white">mdi-check</v-icon></span>
         <span class="toast__text">
           <strong>{{ toast.text }}</strong>
           <small v-if="toast.detail">{{ toast.detail }}</small>
@@ -62,15 +75,33 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import AppFooter from '@/components/Footer.vue';
 import { cartCount, toast } from '@/components/cartStore';
 
+/**
+ * `match` decides when a nav item counts as current.
+ *
+ * The detail routes don't nest under their list ('/order/:id' is a sibling of
+ * '/orders', not a child), so router-link's own active classes can't infer this:
+ * each item says which paths belong to it.
+ */
 const links = [
-  { to: '/', label: 'Shop', icon: 'mdi-home-outline' },
-  { to: '/lists', label: 'Manage', icon: 'mdi-view-grid-outline' },
+  { to: '/', label: 'Shop', icon: 'mdi-home-outline', match: (p: string) => p === '/' || p.startsWith('/product/') },
+  { to: '/lists', label: 'Manage', icon: 'mdi-view-grid-outline', match: (p: string) => p === '/lists' },
+  { to: '/orders', label: 'Orders', icon: 'mdi-receipt-text-outline', match: (p: string) => p === '/orders' || p.startsWith('/order/') },
 ];
-const tabs = [...links, { to: '/cart', label: 'Cart', icon: 'mdi-cart-outline' }];
+const tabs = [
+  ...links,
+  { to: '/cart', label: 'Cart', icon: 'mdi-cart-outline', match: (p: string) => p === '/cart' || p === '/checkout' },
+];
+
+const route = useRoute();
+const isCurrent = (link: { match: (p: string) => boolean }) => link.match(route.path);
+const activeTab = computed(() => tabs.find(isCurrent)?.to);
+// Checkout is part of the cart journey, so the cart button stays lit there
+const onCart = computed(() => route.path === '/cart' || route.path === '/checkout');
 
 // Cart button nudges when something is added
 const bump = ref(false);
@@ -88,30 +119,70 @@ function onToastAction() {
 </script>
 
 <style>
-/* Design tokens — shared by every page */
+/* Design tokens — shared by every page.
+   Colour is OKLCH: lightness is perceptual, so a ramp built by moving L alone
+   keeps contrast predictable, and the accent hues stay even across the scale. */
 :root {
-  --ink: #1f2230;
-  --ink-mid: #5b6070;
-  --ink-soft: #666c7c;
-  --ink-faint: #707687;
-  --line: #eeeef1;
-  --canvas: #ffffff;
-  --surface: #ffffff;
-  --tint: #f5f5f7;
-  --tile: #f5f5f7; /* product photo tiles stay light in both themes: the photos have white backgrounds */
-  --accent: #d63d18; /* fills and buttons: white text on it is 4.6:1 */
-  --accent-hover: #b8310f;
-  --accent-text: #c53713; /* orange used as text on light surfaces */
-  --accent-soft: #fff1ed;
-  --header-bg: rgba(255, 255, 255, 0.9);
-  --shadow: rgba(31, 34, 48, 0.12);
+  /* Neutrals — one hue (275), lightness does the work */
+  --ink: oklch(25.5% 0.027 275);
+  --ink-mid: oklch(49.1% 0.026 272);
+  --ink-soft: oklch(53.2% 0.026 269);
+  --ink-faint: oklch(56.7% 0.027 270);
+  --line: oklch(95% 0.004 286);
+  --canvas: oklch(100% 0 0);
+  --surface: oklch(100% 0 0);
+  --tint: oklch(97.1% 0.003 286);
+  --tile: oklch(97.1% 0.003 286); /* product photo tiles stay light: the photos have white backgrounds */
+
+  /* Accent — one hue (34), four stops. White on --accent is 4.6:1 */
+  --accent: oklch(58.4% 0.195 34);
+  --accent-hover: oklch(51.9% 0.177 34);
+  --accent-text: oklch(54.8% 0.184 34); /* orange used as text on light surfaces */
+  --accent-soft: oklch(96.8% 0.016 36);
+  --star: oklch(78.2% 0.159 72);
+
+  --header-bg: oklch(100% 0 0 / 0.9);
+  --shadow: oklch(25.5% 0.027 275 / 0.12);
+  --shadow-strong: oklch(25.5% 0.027 275 / 0.18);
   --radius: 20px;
   --page-max: 1200px;
   --gutter: 24px;
   --font: 'Mulish', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Motion — snappy. Short durations, and an ease that leaves fast and
+     settles soft (slow in & slow out), so feedback reads as instant. */
+  --t-fast: 110ms;
+  --t-base: 170ms;
+  --t-slow: 260ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1); /* decelerating settle */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* slight overshoot */
 }
 @media (max-width: 600px) {
   :root { --gutter: 16px; }
+}
+
+/* Grain — one tiled SVG of fractal noise, reused by every gradient surface.
+   Applied as a ::after overlay so it never tints the text above it. */
+.grainy {
+  position: relative;
+  isolation: isolate;
+}
+/* Sits above the element's own background but below its content, so the
+   grain textures the gradient without ever dirtying text or icons. */
+.grainy > * {
+  position: relative;
+  z-index: 1;
+}
+.grainy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0.42;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 body,
@@ -166,16 +237,21 @@ body {
 .img-fade {
   position: relative;
   opacity: 0;
-  transition: opacity 0.4s ease;
+  transform: scale(0.98);
+  transition: opacity var(--t-slow) var(--ease), transform var(--t-slow) var(--ease);
 }
 .img-fade.is-loaded {
   opacity: 1;
+  transform: none;
 }
 
-/* Page transition */
-.page-enter-active,
+/* Page transition — the old page leaves quickly, the new one settles in.
+   Asymmetric timing keeps navigation feeling immediate rather than staged. */
+.page-enter-active {
+  transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease);
+}
 .page-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
 .page-enter-from {
   opacity: 0;
@@ -183,6 +259,7 @@ body {
 }
 .page-leave-to {
   opacity: 0;
+  transform: translateY(-4px);
 }
 
 /* Respect the OS "reduce motion" setting */
@@ -206,7 +283,7 @@ body {
   border-radius: 20px !important;
   background: var(--surface) !important;
   color: var(--ink) !important;
-  box-shadow: 0 16px 40px var(--shadow) !important;
+  box-shadow: 0 16px 40px var(--shadow-strong) !important;
   font-family: var(--font);
 }
 .toast .v-snackbar__content {
@@ -227,7 +304,7 @@ body {
   display: grid;
   place-items: center;
   border-radius: 11px;
-  background: var(--accent);
+  background: linear-gradient(140deg, var(--accent) 0%, oklch(63% 0.19 42) 100%);
 }
 .toast__text {
   min-width: 0;
@@ -283,7 +360,8 @@ body {
   background: var(--tint);
   color: var(--ink);
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease);
 }
 .round-btn:hover,
 .round-btn--active,
@@ -295,12 +373,19 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.round-btn:active {
+  transform: scale(0.92);
+}
+/* Cart bump: anticipation (squash) -> overshoot (stretch) -> settle.
+   Exaggerated feedback, so an add never goes unnoticed. */
 .round-btn--bump {
-  animation: bump 0.45s ease;
+  animation: bump 420ms var(--ease);
 }
 @keyframes bump {
-  30% { transform: scale(1.2); }
-  60% { transform: scale(0.95); }
+  15% { transform: scale(0.88, 1.06); }
+  40% { transform: scale(1.22, 0.9); }
+  65% { transform: scale(0.96, 1.03); }
+  100% { transform: scale(1); }
 }
 </style>
 
@@ -342,7 +427,7 @@ body {
   display: grid;
   place-items: center;
   border-radius: 12px;
-  background: var(--accent);
+  background: linear-gradient(140deg, var(--accent) 0%, oklch(63% 0.19 42) 100%);
 }
 
 .app-nav {
@@ -358,12 +443,12 @@ body {
   text-decoration: none;
   font-size: 0.92rem;
   font-weight: 700;
-  transition: color 0.15s, background 0.15s;
+  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
 .app-nav__link:hover {
   color: var(--ink);
 }
-.app-nav__link.router-link-exact-active {
+.app-nav__link--on {
   background: var(--accent);
   color: #fff;
 }
@@ -379,6 +464,8 @@ body {
 .tab-bar {
   border-top: 1px solid var(--line);
   box-shadow: 0 -8px 24px var(--shadow) !important;
+  background: var(--header-bg) !important;
+  backdrop-filter: saturate(180%) blur(12px);
 }
 .tab-bar .v-btn {
   font-weight: 700;
